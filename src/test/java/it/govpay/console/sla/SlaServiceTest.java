@@ -7,17 +7,24 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -33,6 +40,7 @@ class SlaServiceTest {
 
     private static final LocalDate DA = LocalDate.of(2026, 7, 1);
     private static final LocalDate A = LocalDate.of(2026, 7, 31);
+    private static final ZoneId ROMA = ZoneId.of("Europe/Rome");
 
     @Mock
     private PrometheusQueryClient client;
@@ -184,8 +192,8 @@ class SlaServiceTest {
      */
     @Test
     void serieStoricaConGranularitaCheNonDivideIlPeriodoProduceUnUltimoBucketParziale() {
-        Instant fineBucketPieno = Instant.parse("2026-07-01T16:40:00Z"); // from + 60000s
-        Instant fineGiorno = Instant.parse("2026-07-02T00:00:00Z"); // to
+        Instant fineBucketPieno = Instant.parse("2026-07-01T16:40:00+02:00"); // from + 60000s
+        Instant fineGiorno = Instant.parse("2026-07-02T00:00:00+02:00"); // to
 
         when(client.queryRange(contains("job:pa_method_seconds:count{metodo=\"paDemandPaymentNotice\"}"),
                 any(), any(), anyLong()))
@@ -202,7 +210,7 @@ class SlaServiceTest {
 
         assertThat(response.getSerieStorica()).hasSize(2);
         SlaPunto bucketPieno = response.getSerieStorica().get(0);
-        assertThat(bucketPieno.getData().toInstant()).isEqualTo(Instant.parse("2026-07-01T00:00:00Z"));
+        assertThat(bucketPieno.getData().toInstant()).isEqualTo(Instant.parse("2026-07-01T00:00:00+02:00"));
         assertThat(bucketPieno.getTotale()).isEqualTo(1000L);
 
         SlaPunto bucketParziale = response.getSerieStorica().get(1);
@@ -228,7 +236,7 @@ class SlaServiceTest {
 
         assertThat(response.getSerieStorica()).hasSize(1);
         SlaPunto unico = response.getSerieStorica().get(0);
-        assertThat(unico.getData().toInstant()).isEqualTo(Instant.parse("2026-07-01T00:00:00Z"));
+        assertThat(unico.getData().toInstant()).isEqualTo(Instant.parse("2026-07-01T00:00:00+02:00"));
         assertThat(unico.getTotale()).isEqualTo(500L);
         verify(client, never()).queryRange(anyString(), any(), any(), anyLong());
     }
@@ -237,10 +245,10 @@ class SlaServiceTest {
     void serieStoricaConUnaSoloSerieValorizzataLanciaEccezionePrometheus() {
         // t06 presente solo in "totali", assente in "entroSoglia": le due query
         // indipendenti sono incoerenti fra loro, non un bucket vuoto.
-        Instant t06 = Instant.parse("2026-07-01T06:00:00Z");
-        Instant t12 = Instant.parse("2026-07-01T12:00:00Z");
-        Instant t18 = Instant.parse("2026-07-01T18:00:00Z");
-        Instant t24 = Instant.parse("2026-07-02T00:00:00Z");
+        Instant t06 = Instant.parse("2026-07-01T06:00:00+02:00");
+        Instant t12 = Instant.parse("2026-07-01T12:00:00+02:00");
+        Instant t18 = Instant.parse("2026-07-01T18:00:00+02:00");
+        Instant t24 = Instant.parse("2026-07-02T00:00:00+02:00");
 
         when(client.queryRange(contains("job:pa_method_seconds:count{metodo=\"paDemandPaymentNotice\"}"),
                 any(), any(), anyLong()))
@@ -255,10 +263,10 @@ class SlaServiceTest {
 
     @Test
     void serieStoricaConEntroSogliaMaggioreDelTotaleLanciaEccezionePrometheus() {
-        Instant t06 = Instant.parse("2026-07-01T06:00:00Z");
-        Instant t12 = Instant.parse("2026-07-01T12:00:00Z");
-        Instant t18 = Instant.parse("2026-07-01T18:00:00Z");
-        Instant t24 = Instant.parse("2026-07-02T00:00:00Z");
+        Instant t06 = Instant.parse("2026-07-01T06:00:00+02:00");
+        Instant t12 = Instant.parse("2026-07-01T12:00:00+02:00");
+        Instant t18 = Instant.parse("2026-07-01T18:00:00+02:00");
+        Instant t24 = Instant.parse("2026-07-02T00:00:00+02:00");
 
         when(client.queryRange(contains("job:pa_method_seconds:count{metodo=\"paDemandPaymentNotice\"}"),
                 any(), any(), anyLong()))
@@ -279,9 +287,9 @@ class SlaServiceTest {
         // (nessun dato in mock, quindi "assente") deve comunque comparire come
         // totale=0/conformitaOsservata=null, non essere omesso: t12 (fine del bucket
         // 06-12) non compare quindi volutamente in nessuno dei due mock.
-        Instant t06 = Instant.parse("2026-07-01T06:00:00Z");
-        Instant t18 = Instant.parse("2026-07-01T18:00:00Z");
-        Instant t24 = Instant.parse("2026-07-02T00:00:00Z");
+        Instant t06 = Instant.parse("2026-07-01T06:00:00+02:00");
+        Instant t18 = Instant.parse("2026-07-01T18:00:00+02:00");
+        Instant t24 = Instant.parse("2026-07-02T00:00:00+02:00");
 
         when(client.queryRange(contains("job:pa_method_seconds:count{metodo=\"paDemandPaymentNotice\"}"),
                 any(), any(), anyLong()))
@@ -298,7 +306,7 @@ class SlaServiceTest {
         assertThat(response.getSerieStorica()).hasSize(4);
 
         SlaPunto bucket0 = response.getSerieStorica().get(0);
-        assertThat(bucket0.getData().toInstant()).isEqualTo(Instant.parse("2026-07-01T00:00:00Z"));
+        assertThat(bucket0.getData().toInstant()).isEqualTo(Instant.parse("2026-07-01T00:00:00+02:00"));
         assertThat(bucket0.getTotale()).isEqualTo(1842L);
         assertThat(bucket0.getConformitaOsservata().get()).isCloseTo(99.24, org.assertj.core.data.Offset.offset(0.01));
 
@@ -310,6 +318,78 @@ class SlaServiceTest {
         SlaPunto bucket3 = response.getSerieStorica().get(3);
         assertThat(bucket3.getData().toInstant()).isEqualTo(t18);
         assertThat(bucket3.getTotale()).isEqualTo(2977L);
+    }
+
+    @ParameterizedTest(name = "{0}: {1}s")
+    @CsvSource({
+            "2026-07-15, 86400, 2026-07-14T22:00:00Z",
+            "2026-01-15, 86400, 2026-01-14T23:00:00Z",
+            "2026-03-29, 82800, 2026-03-28T23:00:00Z",
+            "2026-10-25, 90000, 2026-10-24T22:00:00Z" })
+    void ilPeriodoVaDaMezzanotteAMezzanotteItaliana(LocalDate giorno, long secondi, Instant inizio) {
+        when(client.query(anyString(), any())).thenReturn(Optional.empty());
+
+        service.calcola(giorno, giorno);
+
+        verify(client, atLeastOnce()).query(contains("[" + secondi + "s]"), eq(inizio.plusSeconds(secondi)));
+    }
+
+    @ParameterizedTest(name = "cambio del {0}: il giorno dura {1}s")
+    @CsvSource({ "2026-03-29, 82800", "2026-10-25, 90000" })
+    void serieGiornalieraAlCambioDellOraIniziaSempreAMezzanotte(LocalDate cambio, long secondiDelCambio) {
+        when(client.query(anyString(), any())).thenReturn(Optional.empty());
+
+        SlaSerieStoricaResponse response = service.calcolaSerieStorica(SlaKpiCodice.TDP, cambio.minusDays(2),
+                cambio.plusDays(2), 1440);
+
+        assertThat(response.getSerieStorica()).extracting(SlaPunto::getData)
+                .allSatisfy(data -> assertThat(data.toLocalTime()).isEqualTo(java.time.LocalTime.MIDNIGHT))
+                .extracting(OffsetDateTime::toLocalDate)
+                .containsExactly(cambio.minusDays(2), cambio.minusDays(1), cambio, cambio.plusDays(1),
+                        cambio.plusDays(2));
+        verify(client).query(contains("job:pa_method_seconds:count{metodo=\"paDemandPaymentNotice\"}["
+                + secondiDelCambio + "s]"), any());
+        // un intervallo di query prima del cambio e uno dopo, per ciascuna delle due serie
+        ArgumentCaptor<Instant> inizi = ArgumentCaptor.forClass(Instant.class);
+        verify(client, times(4)).queryRange(anyString(), inizi.capture(), any(), eq(86400L));
+        assertThat(inizi.getAllValues()).contains(cambio.minusDays(1).atStartOfDay(ROMA).toInstant(),
+                cambio.plusDays(2).atStartOfDay(ROMA).toInstant());
+    }
+
+    @Test
+    void serieAGranularitaOrariaContaLOraRipetuta() {
+        LocalDate cambio = LocalDate.of(2026, 10, 25);
+
+        SlaSerieStoricaResponse response = service.calcolaSerieStorica(SlaKpiCodice.TDP, cambio, cambio, 60);
+
+        assertThat(response.getSerieStorica()).hasSize(25);
+        assertThat(response.getSerieStorica()).extracting(p -> p.getData().toString()).contains(
+                "2026-10-25T02:00+02:00", "2026-10-25T02:00+01:00", "2026-10-25T03:00+01:00");
+        verify(client, never()).query(anyString(), any());
+    }
+
+    @Test
+    void serieAGranularitaOrariaSaltaLOraInesistente() {
+        LocalDate cambio = LocalDate.of(2026, 3, 29);
+
+        SlaSerieStoricaResponse response = service.calcolaSerieStorica(SlaKpiCodice.TDP, cambio, cambio, 60);
+
+        assertThat(response.getSerieStorica()).hasSize(23);
+        assertThat(response.getSerieStorica()).extracting(p -> p.getData().toString()).contains(
+                "2026-03-29T01:00+01:00", "2026-03-29T03:00+02:00");
+        verify(client, never()).query(anyString(), any());
+    }
+
+    @ParameterizedTest(name = "cambio del {0}")
+    @CsvSource({ "2026-03-29, 18000", "2026-10-25, 25200" })
+    void serieASeiOreAlCambioDellOraRestaAllineataAllOrologio(LocalDate cambio, long secondiDelPrimo) {
+        when(client.query(anyString(), any())).thenReturn(Optional.empty());
+
+        SlaSerieStoricaResponse response = service.calcolaSerieStorica(SlaKpiCodice.TDP, cambio, cambio, 360);
+
+        assertThat(response.getSerieStorica()).extracting(p -> p.getData().getHour()).containsExactly(0, 6, 12, 18);
+        verify(client).query(contains("job:pa_method_seconds:count{metodo=\"paDemandPaymentNotice\"}["
+                + secondiDelPrimo + "s]"), any());
     }
 
     /** {@code entroSoglia}: risultato della serie {@code ..._count_under_2s} (invocazioni entro soglia, non violazioni). */
