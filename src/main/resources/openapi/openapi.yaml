@@ -562,7 +562,9 @@ paths:
         Il ramo **JSON** converte invece in `PaSendRTV2Request` (riusando il
         converter di `govpay-rt-batch`) e segue poi lo stesso percorso di
         invio: produce sempre `paSendRTV2`, mai `paSendRT` (lo schema
-        BizEvents porta `mbdAttachment`, che in v2 non ha dove andare). Il
+        BizEvents porta `mbdAttachment`, che in v2 non ha dove andare).
+        `paymentDateTimeFormatted` con fuso (`Z` compreso) e' convertita in ora
+        `Europe/Rome`; un valore senza fuso e' gia' in quel fuso. Il
         JSON viene validato prima della conversione (13 campi obbligatori,
         `paymentDateTimeFormatted` — senza il quale `core` daterebbe
         silenziosamente la riscossione al momento del caricamento — e
@@ -7469,7 +7471,8 @@ paths:
         (`govpay-prometheus-federato`, non il primario) per calcolare, per
         ciascuno dei 4 metodi PA (`paDemandPaymentNotice`, `paGetPayment`,
         `paSendRT`, `paVerifyPaymentNotice`), la percentuale di risposte
-        entro la soglia SLA (2s, 98° percentile) nel periodo `dataDa`/`dataA`
+        entro la soglia SLA (2s, 98° percentile) nel periodo `dataDa`/`dataA`,
+        dalla mezzanotte di `dataDa` alla fine di `dataA` in ora `Europe/Rome`
         (entrambi obbligatori: non esiste un periodo di default sensato per
         un KPI di conformità). KPI aggregato su tutti i domini — per
         l'andamento nel tempo di un singolo metodo vedi `GET
@@ -7531,7 +7534,8 @@ paths:
       summary: Andamento storico della conformità SLA per un singolo metodo PA, a granularità configurabile.
       description: |
         Serie storica di `conformitaOsservata` per il metodo `codice`, un
-        punto ogni `granularitaMinuti` minuti, nel periodo `dataDa`/`dataA`
+        punto ogni `granularitaMinuti` minuti dell'orologio `Europe/Rome`, a
+        partire dalla mezzanotte di `dataDa`, nel periodo `dataDa`/`dataA`
         (stessa semantica di `GET /metriche/sla`: entrambi obbligatori,
         `dataDa` successivo a `dataA` → 400). Come `GET /metriche/sla`,
         interroga esclusivamente il Prometheus federato — stessa recording
@@ -7553,13 +7557,19 @@ paths:
           offrire (i punti aggiuntivi sarebbero solo l'ultimo valore
           ripetuto), quindi è preferibile un rifiuto esplicito a punti
           silenziosamente stale.
-        - `numeroPunti = periodoSecondi / (granularitaMinuti * 60)` superiore
+        - `numeroPunti = minutiDiCalendario / granularitaMinuti` (per eccesso,
+          1440 minuti per giorno, più i punti dell'eventuale ora ripetuta) superiore
           a **500** (`MAX_PUNTI`) → `400` (`errors[0].field:
           "granularitaMinuti"`, `detail` con il conteggio richiesto e il
           massimo consentito). Esempio: un mese intero (~31 giorni) con
           `granularitaMinuti=5` genera ~8928 punti e viene rifiutato; lo
           stesso periodo con `granularitaMinuti=1440` (un giorno) genera ~31
           punti e viene accettato.
+
+        Al cambio dell'ora gli intervalli restano allineati all'orologio:
+        quello che comprende il cambio dura di conseguenza di più o di meno (un
+        giorno dura 23 o 25 ore). Con `granularitaMinuti` fino a 60, l'ora
+        ripetuta di ottobre ha i propri punti; l'ora saltata di marzo non ne ha.
 
         Ogni bucket del periodo compare in `serieStorica`, anche quando non
         ci sono invocazioni (`totale: 0`, `conformitaOsservata: null`): la
@@ -12155,7 +12165,7 @@ components:
           format: date-time
           description: |
             Istante di inizio del bucket, ISO 8601 con timezone esplicito
-            (es. `2026-08-01T00:00:00Z`) anche per granularità corrispondenti
+            (es. `2026-08-01T00:00:00+02:00`) anche per granularità corrispondenti
             a un giorno intero: necessario per un parsing coerente lato
             client quando i punti vengono passati a un asse temporale (es.
             `xAxis.type: 'time'` in Apache ECharts), a differenza di una
