@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.hamcrest.Matchers;
@@ -111,6 +112,10 @@ class RicevutaUploadIntegrationTest {
     private TipoVersamentoDominio tvd;
     private Intermediario intermediario;
     private Stazione stazione;
+    // Utenze create dai test, da rimuovere in cleanup(): la classe non e' @Transactional
+    private final List<Acl> aclCreate = new ArrayList<>();
+    private final List<Operatore> operatoriCreati = new ArrayList<>();
+    private final List<Utenza> utenzeCreate = new ArrayList<>();
 
     @BeforeEach
     void setup() {
@@ -158,6 +163,11 @@ class RicevutaUploadIntegrationTest {
 
     @AfterEach
     void cleanup() {
+        // Senza questa pulizia le utenze restano nel database H2 condiviso tra i contesti
+        // e un test successivo che crea lo stesso principal fallisce il login (2 utenze).
+        aclCreate.forEach(aclRepository::delete);
+        operatoriCreati.forEach(operatoreRepository::delete);
+        utenzeCreate.forEach(utenzaRepository::delete);
         rptRepository.findAll().stream()
                 .filter(r -> DOM.equals(r.getCodDominio()))
                 .forEach(rptRepository::delete);
@@ -905,17 +915,20 @@ class RicevutaUploadIntegrationTest {
         u.setRuoli("OPERATORE");
         u.setPassword(encoder.encode(PASSWORD));
         utenzaRepository.save(u);
+        utenzeCreate.add(u);
 
         Operatore op = new Operatore();
         op.setNome(principal);
         op.setIdUtenza(u.getId());
         operatoreRepository.save(op);
+        operatoriCreati.add(op);
 
         Acl acl = new Acl();
         acl.setIdUtenza(u.getId());
         acl.setServizio(AclServizio.PAGAMENTI.getValue());
         acl.setDiritti("RW");
         aclRepository.save(acl);
+        aclCreate.add(acl);
 
         return principal;
     }
@@ -930,17 +943,20 @@ class RicevutaUploadIntegrationTest {
         u.setRuoli("OPERATORE");
         u.setPassword(encoder.encode(PASSWORD));
         utenzaRepository.save(u);
+        utenzeCreate.add(u);
 
         Operatore op = new Operatore();
         op.setNome(principal);
         op.setIdUtenza(u.getId());
         operatoreRepository.save(op);
+        operatoriCreati.add(op);
 
         Acl acl = new Acl();
         acl.setIdUtenza(u.getId());
         acl.setServizio(AclServizio.PAGAMENTI.getValue());
         acl.setDiritti("RW");
         aclRepository.save(acl);
+        aclCreate.add(acl);
 
         return principal;
     }
