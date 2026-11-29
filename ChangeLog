@@ -1,3 +1,18 @@
+2026-11-28  Giuliano Pintori <pintori@link.it>
+
+	* [Build] Compatibilita' con govpay-bom 2.1.0-SNAPSHOT (Spring Boot 4.2,
+	Swagger Core 3.0): il bean JsonNullableModule (Jackson 2) diventa
+	JsonNullableJackson3Module, il modulo che il mapper Jackson 3 di Spring
+	Boot registra davvero. Con Swagger Core 3.0 jackson-databind 2 non
+	arriva piu' transitivamente e l'applicazione non partiva
+	(ClassNotFoundException com.fasterxml.jackson.databind.Module).
+
+	* [Test] RicevutaUploadIntegrationTest rimuove in cleanup le utenze, gli
+	operatori e le ACL che crea: la classe non e' @Transactional e l'utenza
+	u-json restava nel database H2 condiviso, facendo fallire con 401 il
+	login di FrDetailIntegrationTest (2 utenze con lo stesso principal)
+	quando le due classi girano senza un riavvio del contesto in mezzo.
+
 2026-11-27  Giuliano Pintori <pintori@link.it>
 
 	* [Database] Isolamento delle transazioni READ_COMMITTED, come il core
