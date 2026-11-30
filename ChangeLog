@@ -1,3 +1,19 @@
+2026-11-30  Giuliano Pintori <pintori@link.it>
+
+	* [Date] Issue #148 Date in ora Europe/Rome, come le colonne con data e
+	ora del database (govpay-common#52). PR #149 e #151 (Luigi), #153.
+	Filtri per giorno: dataDa/dataA delle pendenze e dataRicevutaDa/A e
+	dataRichiestaDa/A delle ricevute partono dalla mezzanotte di Roma, non da
+	quella UTC: prima l'intervallo era spostato di una o due ore (nuova
+	classe GiornoDatabase).
+	Caricamento ricevute: le date con fuso (Z compreso) sono convertite in
+	ora di Roma invece di perdere il fuso; nel JSON le date senza fuso sono
+	accettate in ora di Roma e quelle inesistenti rifiutate.
+	SLA: giorni e intervalli seguono l'orologio di Roma, compreso il cambio
+	dell'ora (giorni di 23 e 25 ore); SlaPunto.data ha il fuso italiano.
+	OpenAPI e README aggiornati: il fuso della JVM va lasciato a Europe/Rome
+	e su MySQL anche il server del database deve usarlo.
+
 2026-11-28  Giuliano Pintori <pintori@link.it>
 
 	* [Build] Compatibilita' con govpay-bom 2.1.0-SNAPSHOT (Spring Boot 4.2,
