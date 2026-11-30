@@ -110,7 +110,7 @@ class RicevutaJsonConverterTest {
             "2026-01-14T23:30:00Z,          2026-01-15T00:30:00",
             "2026-07-15T04:00:00+05:30,     2026-07-15T00:30:00" })
     void dataDiPagamentoInOraItaliana(String ricevuta, LocalDateTime attesa) {
-        ConsoleDominioRepository dominioRepository = mock(ConsoleDominioRepository.class);
+        DominioRepository dominioRepository = mock(DominioRepository.class);
         when(dominioRepository.findByCodDominio(COD_DOMINIO)).thenReturn(Optional.of(dominioConStazione()));
         String json = jsonRicevuta("IT60X0542811101000000123456", null)
                 .replace("2026-09-01T10:00:00.000+02:00", ricevuta);
@@ -123,7 +123,7 @@ class RicevutaJsonConverterTest {
     @ParameterizedTest
     @ValueSource(strings = { "non-una-data", "2026-07-15", "2026-02-30T10:00:00Z" })
     void dataDiPagamentoNonValidaRitornaUnprocessableEntity(String ricevuta) {
-        ConsoleDominioRepository dominioRepository = mock(ConsoleDominioRepository.class);
+        DominioRepository dominioRepository = mock(DominioRepository.class);
         String json = jsonRicevuta("IT60X0542811101000000123456", null)
                 .replace("2026-09-01T10:00:00.000+02:00", ricevuta);
 
