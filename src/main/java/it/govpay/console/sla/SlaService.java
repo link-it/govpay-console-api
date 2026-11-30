@@ -124,7 +124,7 @@ public class SlaService {
         // periodo: un resto diventa un ultimo bucket piu' stretto degli altri, non
         // un rifiuto ne' una coda persa. Il primo controllo precede la costruzione
         // degli estremi, il secondo conta anche i bucket dell'ora ripetuta.
-        long minuti = Duration.between(inizio, fine).toMinutes();
+        long minuti = Duration.between(inizio.atZone(FUSO), fine.atZone(FUSO)).toMinutes();
         verificaNumeroPunti((minuti + granularitaMinuti - 1) / granularitaMinuti, granularitaMinuti);
         List<Instant> estremi = estremiBucket(inizio, fine, granularitaMinuti);
         verificaNumeroPunti(estremi.size() - 1L, granularitaMinuti);
