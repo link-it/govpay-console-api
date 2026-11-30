@@ -6,9 +6,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -93,6 +97,38 @@ class RicevutaJsonConverterTest {
         assertThat(request.getIdStation()).isEqualTo("stazione1");
         assertThat(request.getIdBrokerPA()).isEqualTo("intermediario1");
         assertThat(request.getReceipt().getReceiptId()).isEqualTo("receipt-1");
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource({
+            "2026-07-15T00:30:00,           2026-07-15T00:30:00",
+            "2026-01-15T00:30:00.123456,    2026-01-15T00:30:00.123456",
+            "2026-07-15T00:30,              2026-07-15T00:30:00",
+            "2026-07-15T00:30:00+02:00,     2026-07-15T00:30:00",
+            "2026-07-14T22:30:00Z,          2026-07-15T00:30:00",
+            "2026-07-14T22:30:00.614239Z,   2026-07-15T00:30:00.614239",
+            "2026-01-14T23:30:00Z,          2026-01-15T00:30:00",
+            "2026-07-15T04:00:00+05:30,     2026-07-15T00:30:00" })
+    void dataDiPagamentoInOraItaliana(String ricevuta, LocalDateTime attesa) {
+        DominioRepository dominioRepository = mock(DominioRepository.class);
+        when(dominioRepository.findByCodDominio(COD_DOMINIO)).thenReturn(Optional.of(dominioConStazione()));
+        String json = jsonRicevuta("IT60X0542811101000000123456", null)
+                .replace("2026-09-01T10:00:00.000+02:00", ricevuta);
+
+        PaSendRTV2Request request = converter(dominioRepository).convert(bytes(json)).request();
+
+        assertThat(request.getReceipt().getPaymentDateTime()).isEqualTo(attesa);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "non-una-data", "2026-07-15", "2026-02-30T10:00:00Z" })
+    void dataDiPagamentoNonValidaRitornaUnprocessableEntity(String ricevuta) {
+        DominioRepository dominioRepository = mock(DominioRepository.class);
+        String json = jsonRicevuta("IT60X0542811101000000123456", null)
+                .replace("2026-09-01T10:00:00.000+02:00", ricevuta);
+
+        assertThatThrownBy(() -> converter(dominioRepository).convert(bytes(json)))
+                .isInstanceOf(UnprocessableEntityException.class);
     }
 
     @Test

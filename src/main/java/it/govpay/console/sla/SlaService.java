@@ -3,16 +3,22 @@ package it.govpay.console.sla;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.zone.ZoneOffsetTransition;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import it.govpay.common.utils.DateTimePatterns;
 import it.govpay.console.model.SlaKpi;
 import it.govpay.console.model.SlaKpiCodice;
 import it.govpay.console.model.SlaPeriodo;
@@ -29,6 +35,9 @@ import it.govpay.console.web.BadRequestException;
  * {@code count_under_2s} — un counter riaggregato per {@code job × metodo},
  * non un {@code rate()}: {@code increase()} su questi resta valido su
  * qualunque periodo storico arbitrario, incluso il mese corrente.
+ * <p>
+ * Giorni e intervalli seguono l'orologio {@value DateTimePatterns#DEFAULT_TIME_ZONE}:
+ * al cambio dell'ora un giorno dura 23 o 25 ore.
  */
 @Service
 public class SlaService {
@@ -42,6 +51,8 @@ public class SlaService {
      */
     private static final int MAX_PUNTI = 500;
 
+    private static final ZoneId FUSO = ZoneId.of(DateTimePatterns.DEFAULT_TIME_ZONE);
+
     private final PrometheusQueryClient client;
     private final int granularitaMinutiMinima;
 
@@ -54,8 +65,8 @@ public class SlaService {
     public SlaResponse calcola(LocalDate dataDa, LocalDate dataA) {
         validaPeriodo(dataDa, dataA);
 
-        Instant from = dataDa.atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant to = dataA.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        Instant from = dataDa.atStartOfDay(FUSO).toInstant();
+        Instant to = dataA.plusDays(1).atStartOfDay(FUSO).toInstant();
         String range = Duration.between(from, to).getSeconds() + "s";
 
         List<SlaKpi> kpi = List.of(SlaMetodoDefinizione.values()).stream()
@@ -107,55 +118,18 @@ public class SlaService {
         }
 
         SlaMetodoDefinizione def = SlaMetodoDefinizione.porCodice(codice);
-        Instant from = dataDa.atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant to = dataA.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-        long stepSeconds = granularitaMinuti * 60L;
-        long periodoSeconds = Duration.between(from, to).getSeconds();
+        LocalDateTime inizio = dataDa.atStartOfDay();
+        LocalDateTime fine = dataA.plusDays(1).atStartOfDay();
         // Il contratto non richiede che granularitaMinuti divida esattamente il
-        // periodo (issue #36: solo minimo configurabile e MAX_PUNTI): un resto
-        // diventa un ultimo bucket piu' stretto degli altri, non un rifiuto ne'
-        // una coda persa. numeroBucketPieni puo' essere 0 (granularita' piu'
-        // ampia dell'intero periodo): in quel caso l'unico bucket e' il resto,
-        // calcolato come singola instant query esattamente come {@link #calcola}.
-        long numeroBucketPieni = periodoSeconds / stepSeconds;
-        long restoSeconds = periodoSeconds % stepSeconds;
-        long numeroPunti = numeroBucketPieni + (restoSeconds > 0 ? 1 : 0);
-        if (numeroPunti > MAX_PUNTI) {
-            throw new BadRequestException("Il periodo richiesto con 'granularitaMinuti'=" + granularitaMinuti
-                    + " genera " + numeroPunti + " punti, oltre il massimo consentito di " + MAX_PUNTI + ".",
-                    "granularitaMinuti");
-        }
+        // periodo: un resto diventa un ultimo bucket piu' stretto degli altri, non
+        // un rifiuto ne' una coda persa. Il primo controllo precede la costruzione
+        // degli estremi, il secondo conta anche i bucket dell'ora ripetuta.
+        long minuti = Duration.between(inizio.atZone(FUSO), fine.atZone(FUSO)).toMinutes();
+        verificaNumeroPunti((minuti + granularitaMinuti - 1) / granularitaMinuti, granularitaMinuti);
+        List<Instant> estremi = estremiBucket(inizio, fine, granularitaMinuti);
+        verificaNumeroPunti(estremi.size() - 1L, granularitaMinuti);
 
-        List<SlaPunto> serieStorica = new ArrayList<>();
-        if (numeroBucketPieni > 0) {
-            // Ogni punto e' valutato alla FINE del proprio bucket (increase()
-            // guarda indietro di stepSeconds): il primo punto utile e' quindi
-            // from+step, non from. L'etichetta esposta in SlaPunto.data resta
-            // l'inizio del bucket (timestamp del punto - step).
-            Instant queryStart = from.plusSeconds(stepSeconds);
-            Instant queryEnd = from.plusSeconds(numeroBucketPieni * stepSeconds);
-            String range = stepSeconds + "s";
-
-            Map<Instant, Double> totali = client.queryRange(totaleQuery(def, range), queryStart, queryEnd, stepSeconds);
-            Map<Instant, Double> entroSoglia = client.queryRange(
-                    entroSogliaQuery(def, range), queryStart, queryEnd, stepSeconds);
-
-            for (long i = 0; i < numeroBucketPieni; i++) {
-                Instant timestampValutazione = queryStart.plusSeconds(i * stepSeconds);
-                Instant inizioBucket = timestampValutazione.minusSeconds(stepSeconds);
-                serieStorica.add(costruisciPunto(inizioBucket, totali.get(timestampValutazione),
-                        entroSoglia.get(timestampValutazione)));
-            }
-        }
-        if (restoSeconds > 0) {
-            // Bucket finale piu' stretto di granularitaMinuti: query dedicata (non
-            // query_range, che richiederebbe uno step uniforme su tutta la serie).
-            String rangeResto = restoSeconds + "s";
-            Instant inizioBucketResto = to.minusSeconds(restoSeconds);
-            Optional<Double> totaleResto = client.query(totaleQuery(def, rangeResto), to);
-            Optional<Double> entroSogliaResto = client.query(entroSogliaQuery(def, rangeResto), to);
-            serieStorica.add(costruisciPunto(inizioBucketResto, totaleResto.orElse(null), entroSogliaResto.orElse(null)));
-        }
+        List<SlaPunto> serieStorica = serie(def, estremi, granularitaMinuti * 60L);
 
         return new SlaSerieStoricaResponse()
                 .periodo(new SlaPeriodo().da(dataDa).a(dataA))
@@ -167,8 +141,106 @@ public class SlaService {
                 .serieStorica(serieStorica);
     }
 
+    private static void verificaNumeroPunti(long numeroPunti, int granularitaMinuti) {
+        if (numeroPunti > MAX_PUNTI) {
+            throw new BadRequestException("Il periodo richiesto con 'granularitaMinuti'=" + granularitaMinuti
+                    + " genera " + numeroPunti + " punti, oltre il massimo consentito di " + MAX_PUNTI + ".",
+                    "granularitaMinuti");
+        }
+    }
+
+    /**
+     * Estremi dei bucket, in ordine: ogni {@code passoMinuti} minuti di orologio a
+     * partire da {@code inizio}, piu' {@code fine}.
+     */
+    private static List<Instant> estremiBucket(LocalDateTime inizio, LocalDateTime fine, long passoMinuti) {
+        SortedSet<Instant> estremi = new TreeSet<>();
+        for (LocalDateTime ora = inizio; ora.isBefore(fine); ora = ora.plusMinutes(passoMinuti)) {
+            estremi.addAll(istanti(ora, passoMinuti));
+        }
+        estremi.addAll(istanti(fine, passoMinuti));
+        return List.copyOf(estremi);
+    }
+
+    /**
+     * Istanti corrispondenti a un'ora di orologio: per un'ora saltata, l'istante del
+     * cambio; per un'ora ripetuta, entrambe le occorrenze se il passo non supera la
+     * durata ripetuta, altrimenti la prima.
+     */
+    private static List<Instant> istanti(LocalDateTime ora, long passoMinuti) {
+        ZoneOffsetTransition cambio = FUSO.getRules().getTransition(ora);
+        if (cambio == null) {
+            return List.of(ora.atZone(FUSO).toInstant());
+        }
+        if (cambio.isGap()) {
+            return List.of(cambio.getInstant());
+        }
+        List<ZoneOffset> offset = FUSO.getRules().getValidOffsets(ora);
+        if (passoMinuti > cambio.getDuration().abs().toMinutes()) {
+            return List.of(ora.toInstant(offset.get(0)));
+        }
+        return offset.stream().map(ora::toInstant).toList();
+    }
+
+    /**
+     * Un punto per bucket. I bucket consecutivi di durata pari al passo sono letti
+     * con una sola query_range, quelli di durata diversa con una instant query.
+     */
+    private List<SlaPunto> serie(SlaMetodoDefinizione def, List<Instant> estremi, long stepSeconds) {
+        List<SlaPunto> punti = new ArrayList<>();
+        int primo = 0;
+        while (primo < estremi.size() - 1) {
+            int dopo = primo;
+            while (dopo < estremi.size() - 1 && durata(estremi, dopo) == stepSeconds) {
+                dopo++;
+            }
+            if (dopo > primo) {
+                punti.addAll(puntiRegolari(def, estremi.subList(primo, dopo + 1), stepSeconds));
+                primo = dopo;
+            } else {
+                punti.add(puntoSingolo(def, estremi.get(primo), estremi.get(primo + 1)));
+                primo++;
+            }
+        }
+        return punti;
+    }
+
+    private static long durata(List<Instant> estremi, int bucket) {
+        return Duration.between(estremi.get(bucket), estremi.get(bucket + 1)).getSeconds();
+    }
+
+    // Ogni punto e' valutato alla FINE del proprio bucket (increase() guarda
+    // indietro di stepSeconds): l'etichetta esposta in SlaPunto.data resta
+    // l'inizio del bucket.
+    private List<SlaPunto> puntiRegolari(SlaMetodoDefinizione def, List<Instant> estremi, long stepSeconds) {
+        Instant queryStart = estremi.get(1);
+        Instant queryEnd = estremi.get(estremi.size() - 1);
+        String range = stepSeconds + "s";
+
+        Map<Instant, Double> totali = client.queryRange(totaleQuery(def, range), queryStart, queryEnd, stepSeconds);
+        Map<Instant, Double> entroSoglia = client.queryRange(
+                entroSogliaQuery(def, range), queryStart, queryEnd, stepSeconds);
+
+        List<SlaPunto> punti = new ArrayList<>();
+        for (int i = 0; i < estremi.size() - 1; i++) {
+            Instant timestampValutazione = estremi.get(i + 1);
+            punti.add(costruisciPunto(estremi.get(i), totali.get(timestampValutazione),
+                    entroSoglia.get(timestampValutazione)));
+        }
+        return punti;
+    }
+
+    // Bucket di durata diversa dal passo: query dedicata, query_range richiede
+    // uno step uniforme.
+    private SlaPunto puntoSingolo(SlaMetodoDefinizione def, Instant inizio, Instant fine) {
+        String range = Duration.between(inizio, fine).getSeconds() + "s";
+        Optional<Double> totale = client.query(totaleQuery(def, range), fine);
+        Optional<Double> entroSoglia = client.query(entroSogliaQuery(def, range), fine);
+        return costruisciPunto(inizio, totale.orElse(null), entroSoglia.orElse(null));
+    }
+
     private static SlaPunto costruisciPunto(Instant inizioBucket, Double totaleValore, Double entroSogliaValore) {
-        SlaPunto punto = new SlaPunto().data(OffsetDateTime.ofInstant(inizioBucket, ZoneOffset.UTC));
+        SlaPunto punto = new SlaPunto().data(OffsetDateTime.ofInstant(inizioBucket, FUSO));
         Optional<CoppiaValori> coppia = validaCoerenza(Optional.ofNullable(totaleValore),
                 Optional.ofNullable(entroSogliaValore), "per il bucket " + inizioBucket);
         if (coppia.isEmpty()) {

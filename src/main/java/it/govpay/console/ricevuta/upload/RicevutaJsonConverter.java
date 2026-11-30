@@ -1,11 +1,15 @@
 package it.govpay.console.ricevuta.upload;
 
+import java.time.OffsetDateTime;
+
 import org.springframework.stereotype.Component;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.module.SimpleModule;
 
 import it.gov.pagopa.pagopa_api.pa.pafornode.PaSendRTV2Request;
+import it.govpay.common.utils.OffsetDateTimeDeserializer;
 import it.govpay.console.entity.Dominio;
 import it.govpay.console.entity.Stazione;
 import it.govpay.console.repository.DominioRepository;
@@ -17,6 +21,7 @@ import it.govpay.console.web.UnprocessableEntityException;
  * Orchestratore del ramo JSON del caricamento ricevuta:
  * deserializza, valida, risolve {@code Dominio → Stazione → Intermediario} e
  * converte in {@link PaSendRTV2Request} tramite {@link CtReceiptV2Converter}.
+ * Le date con ora senza fuso sono in ora {@code Europe/Rome}.
  */
 @Component
 public class RicevutaJsonConverter {
@@ -27,7 +32,9 @@ public class RicevutaJsonConverter {
 
     public RicevutaJsonConverter(ObjectMapper objectMapper, RicevutaJsonValidator validator,
             DominioRepository dominioRepository) {
-        this.objectMapper = objectMapper;
+        this.objectMapper = objectMapper.rebuild()
+                .addModule(new SimpleModule().addDeserializer(OffsetDateTime.class, new OffsetDateTimeDeserializer()))
+                .build();
         this.validator = validator;
         this.dominioRepository = dominioRepository;
     }
