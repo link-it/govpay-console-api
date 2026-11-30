@@ -106,6 +106,12 @@ class DataTypeAdapterTest {
                 .isEqualTo(LocalDateTime.of(2026, 6, 15, 10, 30));
         assertThat(DataTypeAdapterCXF.parseLocalDateTime("2026-06-15T10:30:00+02:00"))
                 .isEqualTo(LocalDateTime.of(2026, 6, 15, 10, 30));
+        assertThat(DataTypeAdapterCXF.parseLocalDateTime("2026-06-14T22:30:00Z"))
+                .isEqualTo(LocalDateTime.of(2026, 6, 15, 0, 30));
+        assertThat(DataTypeAdapterCXF.parseLocalDateTime("2026-12-31T23:30:00Z"))
+                .isEqualTo(LocalDateTime.of(2027, 1, 1, 0, 30));
+        assertThat(DataTypeAdapterCXF.parseLocalDateTime("2026-06-15T04:00:00+05:30"))
+                .isEqualTo(LocalDateTime.of(2026, 6, 15, 0, 30));
         assertThat(DataTypeAdapterCXF.parseLocalDateTime(null)).isNull();
         assertThat(DataTypeAdapterCXF.printLocalDateTime(LocalDateTime.of(2026, 6, 15, 10, 30)))
                 .isEqualTo("2026-06-15T10:30:00");

@@ -1,5 +1,8 @@
 package it.govpay.console.ricevuta.upload;
 
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.Base64;
 import java.util.List;
 
@@ -15,6 +18,7 @@ import it.gov.pagopa.pagopa_api.pa.pafornode.CtTransferPAReceiptV2;
 import it.gov.pagopa.pagopa_api.pa.pafornode.PaSendRTV2Request;
 import it.gov.pagopa.pagopa_api.pa.pafornode.StEntityUniqueIdentifierType;
 import it.gov.pagopa.pagopa_api.pa.pafornode.StOutcome;
+import it.govpay.common.utils.DateTimePatterns;
 import it.govpay.console.ricevuta.upload.bizevents.model.CtReceiptModelResponse;
 import it.govpay.console.ricevuta.upload.bizevents.model.Debtor;
 import it.govpay.console.ricevuta.upload.bizevents.model.MapEntry;
@@ -38,11 +42,8 @@ import it.govpay.console.web.BadRequestException;
  *   <li>{@code paymentDateTime}: il binding JAXB di questo progetto mappa
  *       {@code xsd:dateTime} su {@link java.time.LocalDateTime} (adapter
  *       {@code DateTimeAdapter}, vedi {@code global.xjb}), non su
- *       {@link java.time.OffsetDateTime} come in govpay-rt-batch — la
- *       conversione usa {@code OffsetDateTime.toLocalDateTime()}, stessa
- *       semantica (solo troncamento dell'offset) gia' usata da
- *       {@code DataTypeAdapterCXF.parseLocalDateTime} per lo stesso campo
- *       quando arriva dal Nodo.</li>
+ *       {@link java.time.OffsetDateTime} come in govpay-rt-batch: il valore
+ *       e' convertito in ora {@code Europe/Rome}.</li>
  * </ul>
  *
  * <p><b>Perdite note della conversione</b>:
@@ -57,7 +58,13 @@ import it.govpay.console.web.BadRequestException;
  */
 public final class CtReceiptV2Converter {
 
+    private static final ZoneId FUSO_DATE_LOCALI = ZoneId.of(DateTimePatterns.DEFAULT_TIME_ZONE);
+
     private CtReceiptV2Converter() {
+    }
+
+    private static LocalDateTime toDataOraLocale(OffsetDateTime dataOra) {
+        return dataOra != null ? dataOra.atZoneSameInstant(FUSO_DATE_LOCALI).toLocalDateTime() : null;
     }
 
     public static PaSendRTV2Request toPaSendRTV2Request(String codIntermediario, String codStazione,
@@ -119,9 +126,7 @@ public final class CtReceiptV2Converter {
         ctReceiptV2.setOutcome(StOutcome.fromValue(response.getOutcome()));
         ctReceiptV2.setPayer(toCtSubjectPayer(response.getPayer()));
         ctReceiptV2.setPaymentAmount(response.getPaymentAmount());
-        ctReceiptV2.setPaymentDateTime(response.getPaymentDateTimeFormatted() != null
-                ? response.getPaymentDateTimeFormatted().toLocalDateTime()
-                : null);
+        ctReceiptV2.setPaymentDateTime(toDataOraLocale(response.getPaymentDateTimeFormatted()));
         ctReceiptV2.setPaymentMethod(response.getPaymentMethod());
         ctReceiptV2.setPrimaryCiIncurredFee(response.getPrimaryCiIncurredFee());
         ctReceiptV2.setPSPCompanyName(response.getPspCompanyName());
