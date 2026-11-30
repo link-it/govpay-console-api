@@ -1,5 +1,12 @@
 2026-11-30  Giuliano Pintori <pintori@link.it>
 
+	* [Dipendenze] govpay-common-auth 1.0.2 (rilascio stabile al posto di
+	1.0.2-SNAPSHOT): entry point del progetto usato dalla catena, login
+	escluso dal CSRF anche con un context path, nessuna sessione HTTP per le
+	richieste anonime respinte con 401, utenze disabilitate rifiutate anche
+	con OAUTH2, limite dei tentativi di login basato su getRemoteAddr()
+	(server.forward-headers-strategy=native gia' impostato).
+
 	* [Test] RicevutaUploadIntegrationTest rimuove in cleanup le utenze, gli
 	operatori e le ACL che crea (riporto da 3.11.x): la classe non e'
 	@Transactional e l'utenza u-json restava nel database H2 condiviso,
