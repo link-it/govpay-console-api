@@ -511,13 +511,14 @@ class PosizioneAvvisoIntegrationTest {
     }
 
     @Test
-    void ilGetNonStampa() throws Exception {
+    void ilGetNonEAmmesso() throws Exception {
         opzioneUnica("POS-GET", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
 
-        int stato = mvc.perform(get(url("POS-GET")).with(httpBasic(PRINCIPAL, PASSWORD)))
-                .andReturn().getResponse().getStatus();
+        mvc.perform(get(url("POS-GET")).with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().contentType("application/problem+json"))
+                .andExpect(header().string("Allow", "POST"));
 
-        assertThat(stato).isGreaterThanOrEqualTo(400);
         verify(stampeClient, never()).streamPaymentNotice(any(), any());
     }
 
