@@ -4,13 +4,14 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
+import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 import it.govpay.console.api.PendenzeApi;
 import it.govpay.console.avviso.AvvisoService;
+import it.govpay.console.model.PersonalizzazioneAvviso;
 import it.govpay.console.model.Avviso;
-import it.govpay.console.model.LinguaSecondaria;
 import it.govpay.console.model.ListPendenze200Response;
 import it.govpay.console.model.Pendenza;
 import it.govpay.console.model.PendenzaExpand;
@@ -34,7 +35,7 @@ public class PendenzaController implements PendenzeApi {
 
     private static final Set<String> GET_PENDENZA_QUERY_PARAMS = Set.of("expand");
 
-    private static final Set<String> GET_AVVISO_QUERY_PARAMS = Set.of("linguaSecondaria");
+    private static final Set<String> AVVISO_QUERY_PARAMS = Set.of();
 
     private static final Set<String> GET_RICEVUTE_QUERY_PARAMS = Set.of();
 
@@ -116,23 +117,22 @@ public class PendenzaController implements PendenzeApi {
         return ResponseEntity.ok(service.get(idA2A, idPendenza, expand));
     }
 
+    @Override
+    public ResponseEntity<Avviso> getPendenzaAvviso(String idA2A, String idPendenza) {
+        ListQueryValidator.rejectUnsupported(currentRequest, AVVISO_QUERY_PARAMS);
+        return ResponseEntity.ok(avvisoService.get(idA2A, idPendenza));
+    }
+
     /**
-     * Il return type generato dall'OpenAPI Generator e' {@code ResponseEntity<Avviso>}
-     * perche' l'operazione dichiara prima {@code application/json}. Per il branch
-     * {@code application/pdf} il service scrive in streaming direttamente sulla
-     * {@link HttpServletResponse} (evitando di passare per i {@code HttpMessageConverter}
-     * che non saprebbero gestire il body PDF qui) e restituisce {@code null}: in
-     * quel caso il controller risponde con {@code ResponseEntity.ok().build()}
-     * (status e headers sono gia' stati scritti dal service).
+     * Il PDF e' scritto in streaming dal servizio direttamente sulla risposta (evitando i
+     * {@code HttpMessageConverter}): il controller risponde solo con lo status.
      */
     @Override
-    public ResponseEntity<Avviso> getPendenzaAvviso(String idA2A,
-                                                    String idPendenza,
-                                                    LinguaSecondaria linguaSecondaria) {
-        ListQueryValidator.rejectUnsupported(currentRequest, GET_AVVISO_QUERY_PARAMS);
-        ResponseEntity<Avviso> response = avvisoService.get(
-                idA2A, idPendenza, linguaSecondaria, currentRequest, currentResponse);
-        return response != null ? response : ResponseEntity.ok().build();
+    public ResponseEntity<Resource> stampaAvvisoPendenza(String idA2A, String idPendenza,
+                                                         PersonalizzazioneAvviso personalizzazioneAvviso) {
+        ListQueryValidator.rejectUnsupported(currentRequest, AVVISO_QUERY_PARAMS);
+        avvisoService.stampa(idA2A, idPendenza, personalizzazioneAvviso, currentRequest, currentResponse);
+        return ResponseEntity.ok().build();
     }
 
     @Override

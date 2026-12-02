@@ -6,11 +6,13 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +20,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -184,6 +187,22 @@ public class ProblemExceptionHandler {
         return build(HttpStatus.NOT_ACCEPTABLE,
                 "Accept header non compatibile coi content-type supportati.",
                 request, null, ex);
+    }
+
+    /** 405 con l'elenco dei metodi ammessi nell'header {@code Allow}. */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Problem> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex,
+                                                            HttpServletRequest request) {
+        ResponseEntity<Problem> problem = build(HttpStatus.METHOD_NOT_ALLOWED,
+                "Metodo " + ex.getMethod() + " non supportato per questa risorsa.", request, null, ex);
+        Set<HttpMethod> ammessi = ex.getSupportedHttpMethods();
+        if (ammessi == null || ammessi.isEmpty()) {
+            return problem;
+        }
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .allow(ammessi.toArray(new HttpMethod[0]))
+                .contentType(PROBLEM_JSON)
+                .body(problem.getBody());
     }
 
     @ExceptionHandler({ AvvisoMbtException.class, AvvisoNonDisponibileException.class,

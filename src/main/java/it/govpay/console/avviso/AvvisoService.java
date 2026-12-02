@@ -3,13 +3,11 @@ package it.govpay.console.avviso;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
-import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,11 +15,10 @@ import it.govpay.common.metrics.ExternalCallMetricsRecorder;
 import it.govpay.console.entity.Dominio;
 import it.govpay.console.entity.IbanAccredito;
 import it.govpay.console.model.Avviso;
-import it.govpay.console.model.LinguaSecondaria;
+import it.govpay.console.model.PersonalizzazioneAvviso;
 import it.govpay.console.pendenza.PendenzaLettura;
 import it.govpay.console.security.CurrentOperatorService;
 import it.govpay.console.security.OperatoreCorrente;
-import it.govpay.console.web.NotAcceptableMediaTypeException;
 import it.govpay.console.web.NotFoundException;
 import it.govpay.pendenze.entity.Pendenza;
 import it.govpay.stampe.client.model.PaymentNotice;
@@ -57,87 +54,69 @@ public class AvvisoService {
         this.externalCallMetricsRecorder = externalCallMetricsRecorder;
     }
 
+    /** I dati dell'avviso della pendenza. */
+    @Transactional(readOnly = true)
+    public Avviso get(String idA2A, String idPendenza) {
+        PendenzaLettura.Letta letta = leggiAvvisata(idA2A, idPendenza);
+        return avvisoMapper.toAvviso(letta.pendenza(), letta.contesto().dominio());
+    }
+
     /**
-     * Per il ramo {@code application/json} ritorna una normale
-     * {@link ResponseEntity}. Per il ramo {@code application/pdf} fa
-     * <b>vero streaming</b> direttamente sulla {@link HttpServletResponse}
-     * (header + body) e ritorna {@code null}: il controller risponde solo con
-     * un wrapper di status code, gli header e il body sono gia' stati scritti
-     * dal service.
+     * Il PDF dell'avviso della pendenza, scritto in streaming direttamente sulla risposta.
+     *
+     * @param personalizzazione lingua secondaria e testi richiesti, {@code null} se assente
      */
     @Transactional(readOnly = true)
-    public ResponseEntity<Avviso> get(String idA2A,
-                                      String idPendenza,
-                                      LinguaSecondaria lingua,
-                                      HttpServletRequest request,
-                                      HttpServletResponse response) {
-        OperatoreCorrente operatore = currentOperatorService.get();
-        log.debug("getAvviso idA2A={} idPendenza={} lingua={} operatore={}",
-                idA2A, idPendenza, lingua, operatore.principal());
-
-        PendenzaLettura.Letta letta = lettura.leggiVisibile(idA2A, idPendenza, operatore);
+    public void stampa(String idA2A, String idPendenza, PersonalizzazioneAvviso personalizzazione,
+                       HttpServletRequest request, HttpServletResponse response) {
+        RichiestaPdf.verificaAccept(request);
+        PendenzaLettura.Letta letta = leggiAvvisata(idA2A, idPendenza);
         Pendenza pendenza = letta.pendenza();
         Dominio dominio = letta.contesto().dominio();
+        AvvisoPdfPayloadMapper.verificaCausaleTradotta(personalizzazione);
 
-        if (pendenza.getNumeroAvviso() == null || pendenza.getNumeroAvviso().isBlank()) {
+        if (AvvisoPdfPayloadMapper.isPendenzaMbt(pendenza)) {
+            throw new AvvisoMbtException(
+                    "Avviso PDF non disponibile per pendenze con Marca da Bollo Telematica.");
+        }
+        if (AvvisoPdfPayloadMapper.isAnagraficaDebitoreAssente(pendenza)) {
+            throw new AvvisoAnagraficaAssenteException(
+                    "Avviso PDF non disponibile: anagrafica del debitore assente.");
+        }
+        IbanAccredito postale = ibanPostaleResolver.risolvi(pendenza);
+        PaymentNotice payload = pdfPayloadMapper.toPaymentNotice(pendenza, dominio, postale, personalizzazione);
+        String filename = buildFilename(dominio, pendenza);
+        log.debug("stampaAvvisoPendenza PDF streaming idPendenza={}", idPendenza);
+        response.setContentType(MediaType.APPLICATION_PDF_VALUE);
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
+                "attachment; filename=\"" + filename + "\"");
+        try {
+            OutputStream output = response.getOutputStream();
+            externalCallMetricsRecorder.record("stampe", "payment_notice",
+                    () -> stampeClient.streamPaymentNotice(payload, output));
+            response.flushBuffer();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** La pendenza visibile all'operatore e dotata di numero avviso. */
+    private PendenzaLettura.Letta leggiAvvisata(String idA2A, String idPendenza) {
+        OperatoreCorrente operatore = currentOperatorService.get();
+        log.debug("avviso idA2A={} idPendenza={} operatore={}", idA2A, idPendenza, operatore.principal());
+
+        PendenzaLettura.Letta letta = lettura.leggiVisibile(idA2A, idPendenza, operatore);
+        String numeroAvviso = letta.pendenza().getNumeroAvviso();
+        if (numeroAvviso == null || numeroAvviso.isBlank()) {
             throw new NotFoundException(
                     "Pendenza priva di numeroAvviso: avviso non disponibile.");
         }
-
-        MediaType chosen = chooseContentType(request);
-        if (MediaType.APPLICATION_PDF.equals(chosen)) {
-            if (AvvisoPdfPayloadMapper.isPendenzaMbt(pendenza)) {
-                throw new AvvisoMbtException(
-                        "Avviso PDF non disponibile per pendenze con Marca da Bollo Telematica.");
-            }
-            if (AvvisoPdfPayloadMapper.isAnagraficaDebitoreAssente(pendenza)) {
-                throw new AvvisoAnagraficaAssenteException(
-                        "Avviso PDF non disponibile: anagrafica del debitore assente.");
-            }
-            IbanAccredito postale = ibanPostaleResolver.risolvi(pendenza);
-            PaymentNotice payload = pdfPayloadMapper.toPaymentNotice(pendenza, dominio, postale, lingua);
-            String filename = buildFilename(dominio, pendenza);
-            log.debug("getAvviso PDF streaming idPendenza={} lingua={}", idPendenza, lingua);
-            response.setContentType(MediaType.APPLICATION_PDF_VALUE);
-            response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
-                    "attachment; filename=\"" + filename + "\"");
-            try {
-                OutputStream output = response.getOutputStream();
-                externalCallMetricsRecorder.record("stampe", "payment_notice",
-                        () -> stampeClient.streamPaymentNotice(payload, output));
-                response.flushBuffer();
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-            return null;
-        }
-        Avviso avviso = avvisoMapper.toAvviso(pendenza, dominio);
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(avviso);
+        return letta;
     }
 
     /** Il numero avviso e' unico: distingue anche le rate di una stessa opzione. */
     private static String buildFilename(Dominio dominio, Pendenza p) {
         String dom = dominio != null ? dominio.getCodDominio() : "AVV";
         return dom + "_" + p.getNumeroAvviso() + ".pdf";
-    }
-
-    private static MediaType chooseContentType(HttpServletRequest request) {
-        String header = request != null ? request.getHeader(HttpHeaders.ACCEPT) : null;
-        if (header == null || header.isBlank() || header.contains("*/*")
-                || header.toLowerCase().contains(MediaType.APPLICATION_JSON_VALUE)) {
-            return MediaType.APPLICATION_JSON;
-        }
-        if (header.toLowerCase().contains(MediaType.APPLICATION_PDF_VALUE)) {
-            return MediaType.APPLICATION_PDF;
-        }
-        throw new NotAcceptableMediaTypeException(
-                "Accept '" + header + "' non supportato: ammessi application/json e application/pdf.");
-    }
-
-    /**
-     * Helper esposto per tracing/log: lista dei content-type ammessi.
-     */
-    public static List<MediaType> supportedMediaTypes() {
-        return List.of(MediaType.APPLICATION_JSON, MediaType.APPLICATION_PDF);
     }
 }

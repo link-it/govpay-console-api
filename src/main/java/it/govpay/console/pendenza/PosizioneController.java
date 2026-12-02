@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import it.govpay.console.api.PosizioniDebitorieApi;
 import it.govpay.console.avviso.PosizioneAvvisoService;
+import it.govpay.console.model.PersonalizzazioneAvviso;
 import it.govpay.console.model.PosizioneDebitoria;
 import it.govpay.console.web.ListQueryValidator;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,7 +19,7 @@ public class PosizioneController implements PosizioniDebitorieApi {
 
     private static final Set<String> GET_POSIZIONE_QUERY_PARAMS = Set.of();
 
-    private static final Set<String> GET_AVVISO_QUERY_PARAMS = Set.of("idDebitore");
+    private static final Set<String> AVVISO_QUERY_PARAMS = Set.of("idDebitore");
 
     private final PosizioneService service;
     private final PosizioneAvvisoService avvisoService;
@@ -44,10 +45,11 @@ public class PosizioneController implements PosizioniDebitorieApi {
      * {@code HttpMessageConverter}): il controller risponde solo con lo status.
      */
     @Override
-    public ResponseEntity<Resource> getAvvisoPosizioneDebitoria(String idA2A, String idPosizioneDebitoria,
-                                                                String idDebitore) {
-        ListQueryValidator.rejectUnsupported(currentRequest, GET_AVVISO_QUERY_PARAMS);
-        avvisoService.stampa(idA2A, idPosizioneDebitoria, idDebitore, currentRequest, currentResponse);
+    public ResponseEntity<Resource> stampaAvvisoPosizioneDebitoria(String idA2A, String idPosizioneDebitoria,
+            String idDebitore, PersonalizzazioneAvviso personalizzazioneAvviso) {
+        ListQueryValidator.rejectUnsupported(currentRequest, AVVISO_QUERY_PARAMS);
+        avvisoService.stampa(idA2A, idPosizioneDebitoria, idDebitore, personalizzazioneAvviso,
+                currentRequest, currentResponse);
         return ResponseEntity.ok().build();
     }
 }

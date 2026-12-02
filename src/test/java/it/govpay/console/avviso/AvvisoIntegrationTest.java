@@ -1,5 +1,6 @@
 package it.govpay.console.avviso;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.startsWith;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -7,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,6 +34,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.OutputStream;
 
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import it.govpay.console.entity.Applicazione;
 import it.govpay.console.entity.Dominio;
 import it.govpay.console.entity.IbanAccredito;
@@ -254,7 +260,7 @@ class AvvisoIntegrationTest {
         byte[] fakePdf = {'%', 'P', 'D', 'F', '-', '1', '.', '4'};
         doAnswer(writePdf(fakePdf)).when(stampeClient).streamPaymentNotice(any(), any());
 
-        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-PDF/avviso")
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-PDF/avviso")
                         .accept(MediaType.APPLICATION_PDF)
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
@@ -301,7 +307,7 @@ class AvvisoIntegrationTest {
         doAnswer(writePdf(new byte[]{'%', 'P', 'D', 'F'}))
                 .when(stampeClient).streamPaymentNotice(any(), any());
 
-        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-RATA-2/avviso")
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-RATA-2/avviso")
                         .accept(MediaType.APPLICATION_PDF)
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
@@ -328,7 +334,7 @@ class AvvisoIntegrationTest {
             voce.setTipoBollo("01");
         });
 
-        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-MBT/avviso")
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-MBT/avviso")
                         .accept(MediaType.APPLICATION_PDF)
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isUnprocessableEntity())
@@ -354,7 +360,7 @@ class AvvisoIntegrationTest {
         doAnswer(writePdf(new byte[]{'%', 'P', 'D', 'F'}))
                 .when(stampeClient).streamPaymentNotice(any(), any());
 
-        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-POST/avviso")
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-POST/avviso")
                         .accept(MediaType.APPLICATION_PDF)
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk());
@@ -400,7 +406,7 @@ class AvvisoIntegrationTest {
         doAnswer(writePdf(new byte[]{'%', 'P', 'D', 'F'}))
                 .when(stampeClient).streamPaymentNotice(any(), any());
 
-        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-RIF/avviso")
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-RIF/avviso")
                         .accept(MediaType.APPLICATION_PDF)
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk());
@@ -418,54 +424,11 @@ class AvvisoIntegrationTest {
         doThrow(new StampeUnavailableException("Connection refused", new RuntimeException()))
                 .when(stampeClient).streamPaymentNotice(any(), any());
 
-        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-PDF2/avviso")
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-PDF2/avviso")
                         .accept(MediaType.APPLICATION_PDF)
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isBadGateway())
                 .andExpect(content().contentType("application/problem+json"));
-    }
-
-    @Test
-    void linguaSecondariaDePopulatesSecondLanguage() throws Exception {
-        Pendenza p = newPendenzaConAvviso("PEND-DE", "012345678901234567");
-        p.setProprieta("{\"linguaSecondariaCausale\": \"TARI payment 2026\"}");
-        doAnswer(writePdf(new byte[]{'%', 'P', 'D', 'F'}))
-                .when(stampeClient).streamPaymentNotice(any(), any());
-
-        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-DE/avviso")
-                        .param("linguaSecondaria", "DE")
-                        .accept(MediaType.APPLICATION_PDF)
-                        .with(httpBasic(PRINCIPAL, PASSWORD)))
-                .andExpect(status().isOk());
-
-        ArgumentCaptor<PaymentNotice> captor = ArgumentCaptor.forClass(PaymentNotice.class);
-        verify(stampeClient).streamPaymentNotice(captor.capture(), any());
-        PaymentNotice payload = captor.getValue();
-        assertThat(payload.getLanguage()).isEqualTo(Languages.IT);
-        assertThat(payload.getSecondLanguage()).isNotNull();
-        assertThat(payload.getSecondLanguage().getBilinguism()).isTrue();
-        assertThat(payload.getSecondLanguage().getLanguage()).isEqualTo(Languages.DE);
-        assertThat(payload.getSecondLanguage().getTitle()).isEqualTo("TARI payment 2026");
-    }
-
-    /**
-     * {@code second_language.title} e' richiesto dallo schema di govpay-stampe: senza una
-     * causale tradotta configurata, l'avviso bilingue non e' un documento valido — va rifiutato
-     * qui (400), non lasciato arrivare a govpay-stampe per poi tradurre il suo 400 in un 502
-     * generico al chiamante. {@code stampeClient} non va mai invocato.
-     */
-    @Test
-    void linguaSecondariaSenzaCausaleTradottaRestituisce400() throws Exception {
-        newPendenzaConAvviso("PEND-DE-NO-CAUSALE", "012345678901234568");
-
-        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-DE-NO-CAUSALE/avviso")
-                        .param("linguaSecondaria", "DE")
-                        .accept(MediaType.APPLICATION_PDF)
-                        .with(httpBasic(PRINCIPAL, PASSWORD)))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentType("application/problem+json"));
-
-        verify(stampeClient, never()).streamPaymentNotice(any(), any());
     }
 
     @Test
@@ -475,7 +438,7 @@ class AvvisoIntegrationTest {
         doAnswer(writePdf(new byte[]{'%', 'P', 'D', 'F'}))
                 .when(stampeClient).streamPaymentNotice(any(), any());
 
-        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-SITO/avviso")
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-SITO/avviso")
                         .accept(MediaType.APPLICATION_PDF)
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk());
@@ -485,37 +448,190 @@ class AvvisoIntegrationTest {
         assertThat(captor.getValue().getCreditor().getPayOnWebsite()).isTrue();
     }
 
-    @Test
-    void linguaSecondariaNoneSkipsSecondLanguage() throws Exception {
-        newPendenzaConAvviso("PEND-NONE", "012345678901234567");
+    // --- lingua secondaria e testi dalla richiesta ---
+
+    private static final String PERSONALIZZAZIONE = """
+            { "linguaSecondaria": "DE", "causaleTradotta": "Neuer Titel",
+              "informativaImporto": "Nota nuova", "informativaImportoTradotta": "Neuer Hinweis" }
+            """;
+
+    private static final String TRADUZIONI_SALVATE = """
+            { "linguaSecondaria": "de", "linguaSecondariaCausale": "Alter Titel",
+              "informativaImportoAvviso": "Nota salvata",
+              "linguaSecondariaInformativaImportoAvviso": "Alter Hinweis" }
+            """;
+
+    private ResultActions stampa(String idPendenza, String corpo) throws Exception {
+        MockHttpServletRequestBuilder richiesta = post("/pendenze/" + APP_COD + "/" + idPendenza + "/avviso")
+                .accept(MediaType.APPLICATION_PDF)
+                .with(httpBasic(PRINCIPAL, PASSWORD));
+        if (corpo != null) {
+            richiesta.contentType(MediaType.APPLICATION_JSON).content(corpo);
+        }
+        return mvc.perform(richiesta);
+    }
+
+    private PaymentNotice stampaRiuscita(String idPendenza, String corpo) throws Exception {
         doAnswer(writePdf(new byte[]{'%', 'P', 'D', 'F'}))
                 .when(stampeClient).streamPaymentNotice(any(), any());
-
-        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-NONE/avviso")
-                        .param("linguaSecondaria", "NONE")
-                        .accept(MediaType.APPLICATION_PDF)
-                        .with(httpBasic(PRINCIPAL, PASSWORD)))
-                .andExpect(status().isOk());
-
+        stampa(idPendenza, corpo).andExpect(status().isOk());
         ArgumentCaptor<PaymentNotice> captor = ArgumentCaptor.forClass(PaymentNotice.class);
         verify(stampeClient).streamPaymentNotice(captor.capture(), any());
-        assertThat(captor.getValue().getSecondLanguage()).isNull();
+        return captor.getValue();
     }
 
     @Test
-    void noLinguaSecondariaParamMeansItalianOnly() throws Exception {
+    void laRichiestaDefinisceLinguaSecondariaETesti() throws Exception {
+        newPendenzaConAvviso("PEND-DE", "012345678901234567");
+
+        PaymentNotice payload = stampaRiuscita("PEND-DE", PERSONALIZZAZIONE);
+
+        assertThat(payload.getLanguage()).isEqualTo(Languages.IT);
+        assertThat(payload.getInformativaImporto()).isEqualTo("Nota nuova");
+        assertThat(payload.getSecondLanguage().getBilinguism()).isTrue();
+        assertThat(payload.getSecondLanguage().getLanguage()).isEqualTo(Languages.DE);
+        assertThat(payload.getSecondLanguage().getTitle()).isEqualTo("Neuer Titel");
+        assertThat(payload.getSecondLanguage().getInformativaImporto()).isEqualTo("Neuer Hinweis");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{ \"linguaSecondaria\": \"DE\" }",
+            "{ \"linguaSecondaria\": \"DE\", \"causaleTradotta\": \"\" }",
+            "{ \"linguaSecondaria\": \"DE\", \"causaleTradotta\": \"   \" }" })
+    void linguaSecondariaSenzaCausaleTradottaRestituisce400(String corpo) throws Exception {
+        newPendenzaConAvviso("PEND-DE-NO-CAUSALE", "012345678901234568");
+
+        stampa("PEND-DE-NO-CAUSALE", corpo)
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType("application/problem+json"))
+                .andExpect(jsonPath("$.errors[0].field", is("causaleTradotta")));
+
+        verify(stampeClient, never()).streamPaymentNotice(any(), any());
+    }
+
+    @Test
+    void senzaCorpoLAvvisoEInItaliano() throws Exception {
         newPendenzaConAvviso("PEND-IT", "012345678901234567");
+
+        PaymentNotice payload = stampaRiuscita("PEND-IT", null);
+
+        assertThat(payload.getSecondLanguage()).isNull();
+        assertThat(payload.getInformativaImporto()).isNull();
+    }
+
+    @Test
+    void conNoneNonSiInviaLaSecondaLingua() throws Exception {
+        newPendenzaConAvviso("PEND-NONE", "012345678901234567");
+
+        PaymentNotice payload = stampaRiuscita("PEND-NONE", PERSONALIZZAZIONE.replace("\"DE\"", "\"NONE\""));
+
+        assertThat(payload.getSecondLanguage()).isNull();
+        assertThat(payload.getInformativaImporto()).isEqualTo("Nota nuova");
+    }
+
+    @Test
+    void leTraduzioniSalvateNonSonoUsateSenzaPersonalizzazione() throws Exception {
+        newPendenzaConAvviso("PEND-STORICA", "012345678901234567").setProprieta(TRADUZIONI_SALVATE);
+
+        PaymentNotice payload = stampaRiuscita("PEND-STORICA", null);
+
+        assertThat(payload.getSecondLanguage()).isNull();
+        assertThat(payload.getInformativaImporto()).isNull();
+    }
+
+    @Test
+    void conITestiDellaRichiestaLeTraduzioniSalvateNonSonoUsate() throws Exception {
+        newPendenzaConAvviso("PEND-STORICA", "012345678901234567").setProprieta(TRADUZIONI_SALVATE);
+
+        PaymentNotice payload = stampaRiuscita("PEND-STORICA",
+                "{ \"linguaSecondaria\": \"DE\", \"causaleTradotta\": \"Neuer Titel\" }");
+
+        assertThat(payload.getSecondLanguage().getTitle()).isEqualTo("Neuer Titel");
+        assertThat(payload.getSecondLanguage().getInformativaImporto()).isNull();
+        assertThat(payload.getInformativaImporto()).isNull();
+    }
+
+    @Test
+    void laCausaleSalvataNonSostituisceQuellaMancanteNellaRichiesta() throws Exception {
+        newPendenzaConAvviso("PEND-STORICA", "012345678901234567").setProprieta(TRADUZIONI_SALVATE);
+
+        stampa("PEND-STORICA", "{ \"linguaSecondaria\": \"DE\" }").andExpect(status().isBadRequest());
+
+        verify(stampeClient, never()).streamPaymentNotice(any(), any());
+    }
+
+    @Test
+    void informativaImportoOltreIlLimiteRestituisce400() throws Exception {
+        newPendenzaConAvviso("PEND-LUNGA", "012345678901234567");
+
+        stampa("PEND-LUNGA", "{ \"informativaImporto\": \"" + "x".repeat(256) + "\" }")
+                .andExpect(status().isBadRequest());
+
+        verify(stampeClient, never()).streamPaymentNotice(any(), any());
+    }
+
+    @Test
+    void ilGetNonProducePdf() throws Exception {
+        newPendenzaConAvviso("PEND-GET", "012345678901234567");
+
+        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-GET/avviso")
+                        .accept(MediaType.APPLICATION_PDF)
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isNotAcceptable());
+
+        verify(stampeClient, never()).streamPaymentNotice(any(), any());
+    }
+
+    @Test
+    void ilGetRifiutaLaLinguaSecondaria() throws Exception {
+        newPendenzaConAvviso("PEND-GET", "012345678901234567");
+
+        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-GET/avviso")
+                        .param("linguaSecondaria", "DE")
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void ilPostRifiutaUnAcceptNonPdf() throws Exception {
+        newPendenzaConAvviso("PEND-406", "012345678901234567");
+
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-406/avviso")
+                        .accept(MediaType.APPLICATION_JSON)
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isNotAcceptable());
+
+        verify(stampeClient, never()).streamPaymentNotice(any(), any());
+    }
+
+    @Test
+    void ilPostInterpretaWildcardEQualitaDellAccept() throws Exception {
+        newPendenzaConAvviso("PEND-ACC", "012345678901234567");
         doAnswer(writePdf(new byte[]{'%', 'P', 'D', 'F'}))
                 .when(stampeClient).streamPaymentNotice(any(), any());
 
-        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-IT/avviso")
-                        .accept(MediaType.APPLICATION_PDF)
-                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-ACC/avviso")
+                        .header("Accept", "application/*").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk());
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-ACC/avviso")
+                        .header("Accept", "application/pdf;q=0, */*;q=1").with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isNotAcceptable());
 
-        ArgumentCaptor<PaymentNotice> captor = ArgumentCaptor.forClass(PaymentNotice.class);
-        verify(stampeClient).streamPaymentNotice(captor.capture(), any());
-        assertThat(captor.getValue().getSecondLanguage()).isNull();
+        verify(stampeClient, times(1)).streamPaymentNotice(any(), any());
+    }
+
+    @Test
+    void ilPostRichiedeAutenticazione() throws Exception {
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-1/avviso"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void ilPostRestituisce404SeMancaIlNumeroAvviso() throws Exception {
+        newPendenzaConAvviso("PEND-NO-AVV", null);
+
+        stampa("PEND-NO-AVV", null).andExpect(status().isNotFound());
     }
 
     /** Nel modello v3 l'anagrafica del debitore e' facoltativa, ma govpay-stampe la richiede. */
@@ -524,7 +640,7 @@ class AvvisoIntegrationTest {
         Pendenza p = newPendenzaConAvviso("PEND-SENZA-ANAG", "012345678901234567");
         debitore(p).setAnagrafica(null);
 
-        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-SENZA-ANAG/avviso")
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-SENZA-ANAG/avviso")
                         .accept(MediaType.APPLICATION_PDF)
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isUnprocessableEntity())
@@ -540,7 +656,7 @@ class AvvisoIntegrationTest {
         doAnswer(writePdf(new byte[]{'%', 'P', 'D', 'F'}))
                 .when(stampeClient).streamPaymentNotice(any(), any());
 
-        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-SECONDO/avviso")
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-SECONDO/avviso")
                         .accept(MediaType.APPLICATION_PDF)
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk());
@@ -559,7 +675,7 @@ class AvvisoIntegrationTest {
         doAnswer(writePdf(new byte[]{'%', 'P', 'D', 'F'}))
                 .when(stampeClient).streamPaymentNotice(any(), any());
 
-        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-ENTRO/avviso")
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-ENTRO/avviso")
                         .accept(MediaType.APPLICATION_PDF)
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk());

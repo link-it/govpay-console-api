@@ -1,13 +1,15 @@
 package it.govpay.console.avviso;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -28,6 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.OutputStream;
 
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import it.govpay.stampe.client.model.Languages;
 import it.govpay.console.entity.Applicazione;
 import it.govpay.console.entity.Dominio;
 import it.govpay.console.entity.Intermediario;
@@ -207,7 +212,7 @@ class PosizioneAvvisoIntegrationTest {
     }
 
     private ResultActions stampa(String idPendenza) throws Exception {
-        return mvc.perform(get(url(idPendenza)).accept(MediaType.APPLICATION_PDF).with(httpBasic(PRINCIPAL, PASSWORD)));
+        return mvc.perform(post(url(idPendenza)).accept(MediaType.APPLICATION_PDF).with(httpBasic(PRINCIPAL, PASSWORD)));
     }
 
     private PaymentNotice payloadInviato() {
@@ -223,7 +228,7 @@ class PosizioneAvvisoIntegrationTest {
 
     @Test
     void requiresAuthentication() throws Exception {
-        mvc.perform(get(url("P-1"))).andExpect(status().isUnauthorized());
+        mvc.perform(post(url("P-1"))).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -369,6 +374,154 @@ class PosizioneAvvisoIntegrationTest {
         verify(stampeClient, never()).streamPaymentNotice(any(), any());
     }
 
+    // --- lingua secondaria e testi dalla richiesta ---
+
+    private static final String PERSONALIZZAZIONE = """
+            { "linguaSecondaria": "DE", "causaleTradotta": "Neuer Titel",
+              "informativaImporto": "Nota nuova", "informativaImportoTradotta": "Neuer Hinweis" }
+            """;
+
+    private ResultActions stampa(String idPendenza, String corpo) throws Exception {
+        return mvc.perform(post(url(idPendenza)).accept(MediaType.APPLICATION_PDF).with(httpBasic(PRINCIPAL, PASSWORD))
+                .contentType(MediaType.APPLICATION_JSON).content(corpo));
+    }
+
+    private static void verificaPersonalizzazione(PaymentNotice payload) {
+        assertThat(payload.getInformativaImporto()).isEqualTo("Nota nuova");
+        assertThat(payload.getSecondLanguage().getLanguage()).isEqualTo(Languages.DE);
+        assertThat(payload.getSecondLanguage().getTitle()).isEqualTo("Neuer Titel");
+        assertThat(payload.getSecondLanguage().getInformativaImporto()).isEqualTo("Neuer Hinweis");
+    }
+
+    @Test
+    void laPersonalizzazioneVieneApplicataAllaRataUnica() throws Exception {
+        opzioneUnica("POS-L1", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
+        stampeRisponde();
+
+        stampa("POS-L1", PERSONALIZZAZIONE).andExpect(status().isOk());
+
+        verificaPersonalizzazione(payloadInviato());
+        assertThat(payloadInviato().getTitle()).isEqualTo("Posizione POS-L1");
+    }
+
+    @Test
+    void laPersonalizzazioneVieneApplicataAlPianoRateale() throws Exception {
+        Pendenza prima = opzioneUnica("POS-L2", "012345678901234567", TipologiaOpzionePagamento.PIANO_RATEALE);
+        PendenzaV3Fixtures.rataNellaStessaOpzione(em, prima, dati("POS-L2-2", "012345678901234568"), 2);
+        stampeRisponde();
+
+        stampa("POS-L2", PERSONALIZZAZIONE).andExpect(status().isOk());
+
+        assertThat(payloadInviato().getInstalments()).hasSize(2);
+        verificaPersonalizzazione(payloadInviato());
+    }
+
+    @Test
+    void laPersonalizzazioneVieneApplicataAPiuOpzioni() throws Exception {
+        Pendenza unica = opzioneUnica("POS-L3", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
+        altraOpzione(unica, "POS-L3-R", "012345678901234568", TipologiaOpzionePagamento.PIANO_RATEALE);
+        stampeRisponde();
+
+        stampa("POS-L3", PERSONALIZZAZIONE).andExpect(status().isOk());
+
+        assertThat(payloadInviato().getOptions()).hasSize(2);
+        verificaPersonalizzazione(payloadInviato());
+    }
+
+    @Test
+    void laPersonalizzazioneVieneApplicataAlleSoglie() throws Exception {
+        Pendenza entro = opzioneUnica("POS-L4", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA_ENTRO);
+        entro.getOpzionePagamento().setGiorni(5);
+        Pendenza oltre = altraOpzione(entro, "POS-L4-O", "012345678901234568",
+                TipologiaOpzionePagamento.SOLUZIONE_UNICA_OLTRE);
+        oltre.getOpzionePagamento().setGiorni(30);
+        stampeRisponde();
+
+        stampa("POS-L4", PERSONALIZZAZIONE).andExpect(status().isOk());
+
+        assertThat(payloadInviato().getReducedPayments()).hasSize(2);
+        verificaPersonalizzazione(payloadInviato());
+    }
+
+    @Test
+    void nelCdsPassanoLinguaECausaleMaNonLaNotaSullImporto() throws Exception {
+        Pendenza ridotto = opzioneUnica("POS-L5", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA_RIDOTTO);
+        altraOpzione(ridotto, "POS-L5-S", "012345678901234568", TipologiaOpzionePagamento.SOLUZIONE_UNICA_SCONTATO);
+        stampeRisponde();
+
+        stampa("POS-L5", PERSONALIZZAZIONE).andExpect(status().isOk());
+
+        ArgumentCaptor<CdsViolation> captor = ArgumentCaptor.forClass(CdsViolation.class);
+        verify(stampeClient).streamCdsViolation(captor.capture(), any());
+        assertThat(captor.getValue().getSecondLanguage().getTitle()).isEqualTo("Neuer Titel");
+        assertThat(captor.getValue().getSecondLanguage().getInformativaImporto()).isNull();
+    }
+
+    @Test
+    void leTraduzioniSalvateSullaPendenzaNonSonoUsate() throws Exception {
+        opzioneUnica("POS-L6", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA).setProprieta(
+                "{ \"linguaSecondaria\": \"de\", \"linguaSecondariaCausale\": \"Alter Titel\", "
+                        + "\"informativaImportoAvviso\": \"Nota salvata\" }");
+        stampeRisponde();
+
+        stampa("POS-L6").andExpect(status().isOk());
+
+        assertThat(payloadInviato().getSecondLanguage()).isNull();
+        assertThat(payloadInviato().getInformativaImporto()).isNull();
+    }
+
+    @Test
+    void conNoneNonSiInviaLaSecondaLingua() throws Exception {
+        opzioneUnica("POS-L7", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
+        stampeRisponde();
+
+        stampa("POS-L7", PERSONALIZZAZIONE.replace("\"DE\"", "\"NONE\"")).andExpect(status().isOk());
+
+        assertThat(payloadInviato().getSecondLanguage()).isNull();
+        assertThat(payloadInviato().getInformativaImporto()).isEqualTo("Nota nuova");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{ \"linguaSecondaria\": \"DE\" }",
+            "{ \"linguaSecondaria\": \"DE\", \"causaleTradotta\": \"\" }",
+            "{ \"linguaSecondaria\": \"DE\", \"causaleTradotta\": \"   \" }" })
+    void linguaSecondariaSenzaCausaleTradottaRestituisce400(String corpo) throws Exception {
+        opzioneUnica("POS-L8", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
+
+        stampa("POS-L8", corpo).andExpect(status().isBadRequest())
+                .andExpect(content().contentType("application/problem+json"));
+
+        verify(stampeClient, never()).streamPaymentNotice(any(), any());
+    }
+
+    @Test
+    void ilCorpoPersonalizzaLAvvisoDelDebitoreScelto() throws Exception {
+        PendenzaV3Fixtures.pendenzaDelSecondoDebitore(em, dati("POS-2D", "012345678901234567"),
+                "VRDLGI90B02H501T", false);
+        stampeRisponde();
+
+        mvc.perform(post(url("POS-2D")).param("idDebitore", "RSSMRA80A01H501U")
+                        .accept(MediaType.APPLICATION_PDF).with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(PERSONALIZZAZIONE))
+                .andExpect(status().isOk());
+
+        assertThat(payloadInviato().getDebtor().getFiscalCode()).isEqualTo("RSSMRA80A01H501U");
+        verificaPersonalizzazione(payloadInviato());
+    }
+
+    @Test
+    void ilGetNonEAmmesso() throws Exception {
+        opzioneUnica("POS-GET", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
+
+        mvc.perform(get(url("POS-GET")).with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().contentType("application/problem+json"))
+                .andExpect(header().string("Allow", "POST"));
+
+        verify(stampeClient, never()).streamPaymentNotice(any(), any());
+    }
+
     // --- scelta del debitore ---
 
     @Test
@@ -386,7 +539,7 @@ class PosizioneAvvisoIntegrationTest {
                 "VRDLGI90B02H501T", false);
         stampeRisponde();
 
-        mvc.perform(get(url("POS-2D")).param("idDebitore", "rssmra80a01h501u")
+        mvc.perform(post(url("POS-2D")).param("idDebitore", "rssmra80a01h501u")
                         .accept(MediaType.APPLICATION_PDF).with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk());
 
@@ -400,7 +553,7 @@ class PosizioneAvvisoIntegrationTest {
         PendenzaV3Fixtures.pendenzaDelSecondoDebitore(em, dati("POS-2D", "012345678901234567"),
                 "VRDLGI90B02H501T", false);
 
-        mvc.perform(get(url("POS-2D")).param("idDebitore", "XXXXXXXXXXXXXXXX")
+        mvc.perform(post(url("POS-2D")).param("idDebitore", "XXXXXXXXXXXXXXXX")
                         .accept(MediaType.APPLICATION_PDF).with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isNotFound());
     }
@@ -410,7 +563,7 @@ class PosizioneAvvisoIntegrationTest {
         PendenzaV3Fixtures.pendenzaDelSecondoDebitore(em, dati("POS-RIM", "012345678901234567"),
                 "VRDLGI90B02H501T", true);
 
-        mvc.perform(get(url("POS-RIM")).param("idDebitore", "RSSMRA80A01H501U")
+        mvc.perform(post(url("POS-RIM")).param("idDebitore", "RSSMRA80A01H501U")
                         .accept(MediaType.APPLICATION_PDF).with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isNotFound());
     }
@@ -421,9 +574,23 @@ class PosizioneAvvisoIntegrationTest {
     void returns406PerAcceptNonPdf() throws Exception {
         opzioneUnica("POS-406", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
 
-        mvc.perform(get(url("POS-406")).accept(MediaType.APPLICATION_JSON).with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(post(url("POS-406")).accept(MediaType.APPLICATION_JSON).with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isNotAcceptable());
         verify(stampeClient, never()).streamPaymentNotice(any(), any());
+    }
+
+    @Test
+    void interpretaWildcardEQualitaDellAccept() throws Exception {
+        opzioneUnica("POS-ACC", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
+        stampeRisponde();
+
+        mvc.perform(post(url("POS-ACC")).header("Accept", "application/*").with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk());
+        mvc.perform(post(url("POS-ACC")).header("Accept", "application/pdf;q=0, */*;q=1")
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isNotAcceptable());
+
+        verify(stampeClient, times(1)).streamPaymentNotice(any(), any());
     }
 
     @Test
@@ -485,7 +652,7 @@ class PosizioneAvvisoIntegrationTest {
                 "RSSMRA80A01H501U", 100.0, StatoPendenza.NON_ESEGUITO, 0));
         stampeRisponde();
 
-        mvc.perform(get(url("POS-MISTA")).accept(MediaType.APPLICATION_PDF).with(httpBasic("solo-tari", PASSWORD)))
+        mvc.perform(post(url("POS-MISTA")).accept(MediaType.APPLICATION_PDF).with(httpBasic("solo-tari", PASSWORD)))
                 .andExpect(status().isNotFound());
         verify(stampeClient, never()).streamPaymentNotice(any(), any());
 
@@ -499,7 +666,7 @@ class PosizioneAvvisoIntegrationTest {
         opzioneUnica("POS-TARI", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
         stampeRisponde();
 
-        mvc.perform(get(url("POS-TARI")).accept(MediaType.APPLICATION_PDF).with(httpBasic("solo-tari", PASSWORD)))
+        mvc.perform(post(url("POS-TARI")).accept(MediaType.APPLICATION_PDF).with(httpBasic("solo-tari", PASSWORD)))
                 .andExpect(status().isOk());
     }
 
@@ -511,7 +678,7 @@ class PosizioneAvvisoIntegrationTest {
                 tvdImu.getId(), null, "POS-IMU", "012345678901234567", "RSSMRA80A01H501U", 100.0,
                 StatoPendenza.NON_ESEGUITO, 0));
 
-        mvc.perform(get(url("POS-IMU")).accept(MediaType.APPLICATION_PDF).with(httpBasic("solo-tari", PASSWORD)))
+        mvc.perform(post(url("POS-IMU")).accept(MediaType.APPLICATION_PDF).with(httpBasic("solo-tari", PASSWORD)))
                 .andExpect(status().isNotFound());
     }
 }

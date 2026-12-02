@@ -6,18 +6,15 @@ import java.util.Comparator;
 import java.util.List;
 import java.time.ZoneId;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
-
-import tools.jackson.databind.ObjectMapper;
 
 import it.govpay.console.common.CausaleVersamentoDecoder;
 import it.govpay.console.dominio.DominioLogoCodec;
 import it.govpay.console.entity.Dominio;
 import it.govpay.console.entity.IbanAccredito;
 import it.govpay.console.model.LinguaSecondaria;
+import it.govpay.console.model.PersonalizzazioneAvviso;
 import it.govpay.console.web.BadRequestException;
 import it.govpay.stampe.client.model.Amount;
 import it.govpay.stampe.client.model.CdsViolation;
@@ -37,30 +34,17 @@ import it.govpay.stampe.client.model.ThresholdPayment;
 import it.govpay.stampe.client.model.ThresholdType;
 
 /**
- * Mapping pendenza v3 → {@link PaymentNotice} per la generazione PDF via
- * microservizio {@code govpay-stampe}.
+ * Mapping pendenza v3 → {@link PaymentNotice} e {@link CdsViolation} per la generazione PDF via
+ * microservizio {@code govpay-stampe}: avviso della singola pendenza (un bollettino per
+ * pendenza, anche se appartiene a un'opzione a piu' rate) e avviso complessivo della posizione.
+ * Il debitore e' quello dell'opzione della pendenza.
  *
- * <p>Genera il PDF dell'avviso della singola pendenza, anche quando appartiene a un'opzione
- * a piu' rate: un bollettino per pendenza. Il debitore e' quello dell'opzione della pendenza.
- *
- * <p><b>Limitazioni</b>:
- * <ul>
- *   <li><b>Default lingua da {@code proprieta} JSON</b>: (per ora)
- *       applichiamo solo l'override esplicito utente.</li>
- *   <li><b>Altri campi di {@code proprieta}</b> (descrizioneImporto, lineaTestoRicevuta1/2,
- *       dataScandenzaAvviso): non letti — solo {@code informativaImportoAvviso},
- *       {@code linguaSecondariaCausale} e {@code linguaSecondariaInformativaImportoAvviso}
- *       (vedi {@link #proprietaDi}).</li>
- * </ul>
- *
- * <p><b>Non in scope</b>: endpoint
- * {@code GET /documenti/{...}/avviso} per il PDF aggregato dell'intero
- * documento multi-rata.
+ * <p>Ogni metodo di costruzione riceve la {@link PersonalizzazioneAvviso} richiesta,
+ * {@code null} se assente. I testi salvati nelle {@code proprieta} della pendenza non
+ * vengono usati.</p>
  */
 @Component
 public class AvvisoPdfPayloadMapper {
-
-    private static final Logger log = LoggerFactory.getLogger(AvvisoPdfPayloadMapper.class);
 
     /** Limiti del contratto {@code govpay-stampe.yaml} sullo schema {@code Iban}. */
     private static final int MAX_OWNER_BUSINESS_NAME = 50;
@@ -78,21 +62,13 @@ public class AvvisoPdfPayloadMapper {
      */
     private static final int MAX_ADDRESS_LINE = 70;
 
-    private final ObjectMapper objectMapper;
-
-    public AvvisoPdfPayloadMapper(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
-    }
-
     /**
      * @param p        pendenza con opzione di pagamento, debitore e posizione caricati
      * @param dominio  dominio della pendenza
      * @param postale  IBAN postale della pendenza, o {@code null} se non ha bollettino postale
      */
     public PaymentNotice toPaymentNotice(Pendenza p, Dominio dominio, IbanAccredito postale,
-                                         LinguaSecondaria linguaSecondaria) {
-        ProprietaPendenza proprieta = proprietaDi(p);
-
+                                         PersonalizzazioneAvviso personalizzazione) {
         PaymentNotice notice = new PaymentNotice();
         notice.setLanguage(Languages.IT);
         notice.setCreditor(mapCreditor(dominio, pagamentoSito(dominio)));
@@ -108,41 +84,8 @@ public class AvvisoPdfPayloadMapper {
         } else {
             notice.setFull(mapFullAmount(p, dominio, postale));
         }
-        notice.setInformativaImporto(proprieta != null ? proprieta.getInformativaImportoAvviso() : null);
-        Languages secondaria = toClientLanguage(linguaSecondaria);
-        if (secondaria != null) {
-            String causaleTradotta = proprieta != null ? proprieta.getLinguaSecondariaCausale() : null;
-            if (causaleTradotta == null) {
-                throw new BadRequestException(
-                        "la pendenza non ha una causale tradotta configurata "
-                                + "(proprieta.linguaSecondariaCausale): impossibile generare l'avviso bilingue.",
-                        "linguaSecondaria");
-            }
-            notice.setSecondLanguage(buildSecondLanguage(secondaria, causaleTradotta,
-                    proprieta.getLinguaSecondariaInformativaImportoAvviso()));
-        }
+        personalizza(notice, personalizzazione);
         return notice;
-    }
-
-    /**
-     * {@code null} se {@code proprieta} e' assente/vuoto o non interpretabile come JSON — un
-     * blob malformato non deve far fallire la generazione dell'avviso per campi puramente
-     * accessori ({@code informativaImportoAvviso}/{@code linguaSecondariaCausale}/
-     * {@code linguaSecondariaInformativaImportoAvviso}): si logga e si procede come se non
-     * fossero presenti.
-     */
-    private ProprietaPendenza proprietaDi(Pendenza p) {
-        String proprieta = p.getProprieta();
-        if (!StringUtils.hasText(proprieta)) {
-            return null;
-        }
-        try {
-            return objectMapper.readValue(proprieta, ProprietaPendenza.class);
-        } catch (RuntimeException e) {
-            log.warn("Pendenza [{}]: proprieta non interpretabile come JSON, ignorata.",
-                    p.getIdPendenza(), e);
-            return null;
-        }
     }
 
     /**
@@ -229,12 +172,44 @@ public class AvvisoPdfPayloadMapper {
     }
 
     /**
+     * Un avviso bilingue richiede la causale tradotta, non vuota.
+     *
+     * @throws BadRequestException se e' richiesta una lingua secondaria con la causale
+     *     tradotta assente, vuota o di soli spazi
+     */
+    public static void verificaCausaleTradotta(PersonalizzazioneAvviso personalizzazione) {
+        if (personalizzazione != null && toClientLanguage(personalizzazione.getLinguaSecondaria()) != null
+                && !StringUtils.hasText(personalizzazione.getCausaleTradotta())) {
+            throw new BadRequestException(
+                    "'causaleTradotta' e' obbligatorio quando e' richiesta una lingua secondaria.",
+                    "causaleTradotta");
+        }
+    }
+
+    /** Nota sull'importo e lingua secondaria dell'avviso. */
+    private static void personalizza(PaymentNotice notice, PersonalizzazioneAvviso personalizzazione) {
+        if (personalizzazione == null) {
+            return;
+        }
+        notice.setInformativaImporto(personalizzazione.getInformativaImporto());
+        notice.setSecondLanguage(secondaLingua(personalizzazione, personalizzazione.getInformativaImportoTradotta()));
+    }
+
+    /** {@code null} se non e' richiesta una lingua secondaria. */
+    private static NoticeMetadataSecondLanguage secondaLingua(PersonalizzazioneAvviso personalizzazione,
+            String informativaImportoTradotta) {
+        if (personalizzazione == null) {
+            return null;
+        }
+        Languages lingua = toClientLanguage(personalizzazione.getLinguaSecondaria());
+        return lingua == null ? null
+                : buildSecondLanguage(lingua, personalizzazione.getCausaleTradotta(), informativaImportoTradotta);
+    }
+
+    /**
      * Mappa l'enum {@link LinguaSecondaria} sull'enum {@link Languages} del
      * client del microservizio. {@code null} o {@link LinguaSecondaria#NONE}
      * → {@code null} (avviso solo in italiano).
-     *
-     * Nota: (per ora) non parsifichiamo il JSON {@code proprieta}:
-     * applichiamo solo l'override esplicito utente.
      */
     static Languages toClientLanguage(LinguaSecondaria input) {
         if (input == null || input == LinguaSecondaria.NONE) {
@@ -250,19 +225,9 @@ public class AvvisoPdfPayloadMapper {
     }
 
     /**
-     * Costruisce {@link NoticeMetadataSecondLanguage} con {@code bilinguism=true}, la lingua
-     * selezionata, la causale tradotta se configurata ({@code proprieta.linguaSecondariaCausale}
-     * — stesso campo del legacy) e la nota-importo tradotta se configurata
-     * ({@code proprieta.linguaSecondariaInformativaImportoAvviso}). Nessun fallback sul testo
-     * italiano, per non mostrare testo non tradotto etichettato come lingua secondaria:
-     * {@code informativaImporto} non configurata resta {@code null}, mentre {@code title} e'
-     * richiesto dallo schema di govpay-stampe e senza causale tradotta l'avviso bilingue e'
-     * rifiutato con un 400 in {@link #toPaymentNotice}, invece di lasciare che govpay-stampe
-     * lo rifiuti a sua volta e far arrivare al chiamante un 502 generico.
-     *
-     * <p>{@code informativaImporto} qui viene sempre passato cosi' com'e': e' govpay-stampe-api
-     * (non questo mapper) a leggerlo solo se {@code PaymentNotice.informativaImporto} e'
-     * valorizzato, stesso vincolo del legacy.</p>
+     * Lingua secondaria con {@code bilinguism=true}. I testi non indicati restano
+     * {@code null}: nessun ripiego sul testo italiano. La nota tradotta e' letta da
+     * govpay-stampe solo se e' valorizzata anche quella italiana.
      */
     private static NoticeMetadataSecondLanguage buildSecondLanguage(Languages lang, String causaleTradotta,
             String informativaImportoTradotta) {
@@ -399,9 +364,10 @@ public class AvvisoPdfPayloadMapper {
 
     /**
      * Avviso di una sola pendenza stampata come posizione: titolo sempre la descrizione della
-     * posizione, mai la causale della pendenza. Solo italiano, nessuna informativa personalizzata.
+     * posizione, mai la causale della pendenza.
      */
-    public PaymentNotice toPaymentNoticeDocumento(Pendenza p, Risolutore r) {
+    public PaymentNotice toPaymentNoticeDocumento(Pendenza p, Risolutore r,
+            PersonalizzazioneAvviso personalizzazione) {
         Dominio dominio = r.dominio(p);
         IbanAccredito postale = r.iban(p);
         PaymentNotice notice = intestazione(p, dominio, descrizioneDi(p));
@@ -411,6 +377,7 @@ public class AvvisoPdfPayloadMapper {
         } else {
             notice.setFull(mapFullAmount(p, dominio, postale));
         }
+        personalizza(notice, personalizzazione);
         return notice;
     }
 
@@ -421,7 +388,8 @@ public class AvvisoPdfPayloadMapper {
      *
      * @param rate pendenze gia' filtrate e ordinate, non vuota
      */
-    public PaymentNotice toPaymentNoticeRate(List<Pendenza> rate, Risolutore r) {
+    public PaymentNotice toPaymentNoticeRate(List<Pendenza> rate, Risolutore r,
+            PersonalizzazioneAvviso personalizzazione) {
         Pendenza prima = rate.get(0);
         PaymentNotice notice = intestazione(prima, r.dominio(prima), descrizioneDi(prima));
         notice.setPostal(rate.stream().allMatch(p -> r.iban(p) != null));
@@ -430,6 +398,7 @@ public class AvvisoPdfPayloadMapper {
             instalments.add(mapInstalment(rata, r.dominio(rata), r.iban(rata)));
         }
         notice.setInstalments(instalments);
+        personalizza(notice, personalizzazione);
         return notice;
     }
 
@@ -440,7 +409,8 @@ public class AvvisoPdfPayloadMapper {
      *
      * @param opzioni le pendenze pagabili di ciascuna opzione, almeno due opzioni
      */
-    public PaymentNotice toPaymentNoticeOpzioni(List<List<Pendenza>> opzioni, Risolutore r) {
+    public PaymentNotice toPaymentNoticeOpzioni(List<List<Pendenza>> opzioni, Risolutore r,
+            PersonalizzazioneAvviso personalizzazione) {
         Pendenza prima = opzioni.get(0).get(0);
         PaymentNotice notice = intestazione(prima, r.dominio(prima), descrizioneDi(prima));
         notice.setPostal(opzioni.stream().flatMap(List::stream).allMatch(p -> r.iban(p) != null));
@@ -449,6 +419,7 @@ public class AvvisoPdfPayloadMapper {
             options.add(toOption(pendenzeOpzione, r));
         }
         notice.setOptions(options);
+        personalizza(notice, personalizzazione);
         return notice;
     }
 
@@ -456,7 +427,8 @@ public class AvvisoPdfPayloadMapper {
      * Avviso con la coppia {@code SOLUZIONE_UNICA_ENTRO}/{@code _OLTRE} sulla stessa pagina:
      * un pagamento a soglia per pendenza, per giorni crescenti e, a parita', ENTRO prima di OLTRE.
      */
-    public PaymentNotice toPaymentNoticeSoglie(List<Pendenza> soglie, Risolutore r) {
+    public PaymentNotice toPaymentNoticeSoglie(List<Pendenza> soglie, Risolutore r,
+            PersonalizzazioneAvviso personalizzazione) {
         List<Pendenza> ordinate = soglie.stream()
                 .sorted(Comparator.comparingInt((Pendenza p) -> p.getOpzionePagamento().getGiorni())
                         .thenComparing(p -> p.getOpzionePagamento().getTipologia()
@@ -470,6 +442,7 @@ public class AvvisoPdfPayloadMapper {
             ridotti.add(mapReducedPayment(p, r.dominio(p), r.iban(p)));
         }
         notice.setReducedPayments(ridotti);
+        personalizza(notice, personalizzazione);
         return notice;
     }
 
@@ -477,8 +450,11 @@ public class AvvisoPdfPayloadMapper {
      * Violazione del Codice della Strada con importo ridotto e scontato.
      *
      * @param opzioni le due opzioni (una pendenza ciascuna), come verificato da {@link #sonoRidottoEScontato}
+     * @param personalizzazione si applicano lingua secondaria e causale tradotta: la nota
+     *     sull'importo di questo avviso non e' personalizzabile
      */
-    public CdsViolation toCdsViolation(List<List<Pendenza>> opzioni, Risolutore r) {
+    public CdsViolation toCdsViolation(List<List<Pendenza>> opzioni, Risolutore r,
+            PersonalizzazioneAvviso personalizzazione) {
         Pendenza ridotto = null;
         Pendenza scontato = null;
         for (List<Pendenza> opzione : opzioni) {
@@ -501,6 +477,7 @@ public class AvvisoPdfPayloadMapper {
         violazione.setReducedAmount(mapFullAmount(ridotto, dominio, postale ? r.iban(ridotto) : null));
         violazione.setDiscountedAmount(
                 mapFullAmount(scontato, r.dominio(scontato), postale ? r.iban(scontato) : null));
+        violazione.setSecondLanguage(secondaLingua(personalizzazione, null));
         return violazione;
     }
 

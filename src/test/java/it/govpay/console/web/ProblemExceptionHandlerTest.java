@@ -1,12 +1,14 @@
 package it.govpay.console.web;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -61,6 +63,17 @@ class ProblemExceptionHandlerTest {
                 .andExpect(content().contentType(PROBLEM_JSON))
                 .andExpect(jsonPath("$.status", is(404)))
                 .andExpect(jsonPath("$.title", is("Not Found")))
+                .andExpect(jsonPath("$.instance", is("/_test-problem/not-found")));
+    }
+
+    @Test
+    void methodNotAllowedReturns405ProblemWithAllowHeader() throws Exception {
+        mockMvc.perform(post("/_test-problem/not-found"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().contentType(PROBLEM_JSON))
+                .andExpect(header().string("Allow", containsString("GET")))
+                .andExpect(jsonPath("$.status", is(405)))
+                .andExpect(jsonPath("$.title", is("Method Not Allowed")))
                 .andExpect(jsonPath("$.instance", is("/_test-problem/not-found")));
     }
 

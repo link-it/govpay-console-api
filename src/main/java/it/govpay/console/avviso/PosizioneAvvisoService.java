@@ -19,12 +19,12 @@ import org.springframework.transaction.annotation.Transactional;
 import it.govpay.common.metrics.ExternalCallMetricsRecorder;
 import it.govpay.console.entity.Dominio;
 import it.govpay.console.entity.IbanAccredito;
+import it.govpay.console.model.PersonalizzazioneAvviso;
 import it.govpay.console.pendenza.PendenzaAnagrafiche;
 import it.govpay.console.pendenza.PosizioneGrafo;
 import it.govpay.console.security.CurrentOperatorService;
 import it.govpay.console.security.OperatoreCorrente;
 import it.govpay.console.web.BadRequestException;
-import it.govpay.console.web.NotAcceptableMediaTypeException;
 import it.govpay.console.web.NotFoundException;
 import it.govpay.pendenze.entity.OpzionePagamento;
 import it.govpay.pendenze.entity.PdDebitore;
@@ -36,7 +36,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Servizio dell'endpoint {@code GET /posizioni-debitorie/{idA2A}/{idPosizioneDebitoria}/avviso}:
+ * Servizio dell'endpoint {@code POST /posizioni-debitorie/{idA2A}/{idPosizioneDebitoria}/avviso}:
  * il PDF dell'avviso di un debitore della posizione, con tutte le sue opzioni di pagamento.
  *
  * <p>Si stampano le pendenze {@code NON_ESEGUITO} di ogni opzione, in ordine di rata. L'operatore
@@ -71,11 +71,12 @@ public class PosizioneAvvisoService {
 
     @Transactional(readOnly = true)
     public void stampa(String idA2A, String idPosizioneDebitoria, String idDebitore,
+                       PersonalizzazioneAvviso personalizzazione,
                        HttpServletRequest request, HttpServletResponse response) {
         OperatoreCorrente operatore = currentOperatorService.get();
-        log.debug("getAvvisoPosizioneDebitoria idA2A={} idPosizioneDebitoria={} operatore={}",
+        log.debug("stampaAvvisoPosizioneDebitoria idA2A={} idPosizioneDebitoria={} operatore={}",
                 idA2A, idPosizioneDebitoria, operatore.principal());
-        verificaAcceptCompatibileConPdf(request);
+        RichiestaPdf.verificaAccept(request);
 
         PosizioneGrafo.Caricato caricato = grafo.carica(idA2A, idPosizioneDebitoria);
         Map<Long, Boolean> visibili = grafo.visibilita(caricato, operatore);
@@ -84,6 +85,7 @@ public class PosizioneAvvisoService {
         }
 
         PdDebitore debitore = debitoreDaStampare(caricato, idDebitore);
+        AvvisoPdfPayloadMapper.verificaCausaleTradotta(personalizzazione);
         List<List<Pendenza>> opzioni = opzioniStampabili(caricato, debitore);
         if (opzioni.isEmpty()) {
             throw new AvvisoNonDisponibileException("Non sono state trovate opzioni di pagamento con rate "
@@ -113,19 +115,20 @@ public class PosizioneAvvisoService {
         if (opzioni.size() == 1) {
             List<Pendenza> pendenze = opzioni.get(0);
             PaymentNotice payload = pendenze.size() == 1
-                    ? pdfPayloadMapper.toPaymentNoticeDocumento(pendenze.get(0), risolutore)
-                    : pdfPayloadMapper.toPaymentNoticeRate(pendenze, risolutore);
+                    ? pdfPayloadMapper.toPaymentNoticeDocumento(pendenze.get(0), risolutore, personalizzazione)
+                    : pdfPayloadMapper.toPaymentNoticeRate(pendenze, risolutore, personalizzazione);
             chiamata = output -> stampeClient.streamPaymentNotice(payload, output);
         } else if (AvvisoPdfPayloadMapper.sonoRidottoEScontato(opzioni)) {
-            var payload = pdfPayloadMapper.toCdsViolation(opzioni, risolutore);
+            var payload = pdfPayloadMapper.toCdsViolation(opzioni, risolutore, personalizzazione);
             operazione = "cds_violation";
             chiamata = output -> stampeClient.streamCdsViolation(payload, output);
         } else if (AvvisoPdfPayloadMapper.sonoTutteSoglie(opzioni)) {
             PaymentNotice payload = pdfPayloadMapper.toPaymentNoticeSoglie(
-                    opzioni.stream().map(o -> o.get(0)).toList(), risolutore);
+                    opzioni.stream().map(o -> o.get(0)).toList(), risolutore, personalizzazione);
             chiamata = output -> stampeClient.streamPaymentNotice(payload, output);
         } else {
-            PaymentNotice payload = pdfPayloadMapper.toPaymentNoticeOpzioni(opzioni, risolutore);
+            PaymentNotice payload = pdfPayloadMapper.toPaymentNoticeOpzioni(opzioni, risolutore,
+                    personalizzazione);
             chiamata = output -> stampeClient.streamPaymentNotice(payload, output);
         }
 
@@ -198,15 +201,5 @@ public class PosizioneAvvisoService {
                 return iban.get(pendenza.getId());
             }
         };
-    }
-
-    private static void verificaAcceptCompatibileConPdf(HttpServletRequest request) {
-        String accept = request != null ? request.getHeader(HttpHeaders.ACCEPT) : null;
-        if (accept == null || accept.isBlank() || accept.contains("*/*")
-                || accept.toLowerCase().contains(MediaType.APPLICATION_PDF_VALUE)) {
-            return;
-        }
-        throw new NotAcceptableMediaTypeException(
-                "Accept '" + accept + "' non supportato: questo endpoint produce solo application/pdf.");
     }
 }

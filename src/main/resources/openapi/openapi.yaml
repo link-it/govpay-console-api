@@ -1690,19 +1690,12 @@ paths:
       tags:
         - Pendenze
       operationId: getPendenzaAvviso
-      summary: Avviso di pagamento associato a una pendenza.
+      summary: Dati dell'avviso di pagamento associato a una pendenza.
       description: |
-        Ritorna l'avviso di pagamento associato alla pendenza identificata da
+        Ritorna i dati dell'avviso di pagamento (`Avviso`) della pendenza identificata da
         `(idA2A, idPendenza)`. Il backend deriva `(idDominio, numeroAvviso)` dalla
-        pendenza, evitando al client il lookup esplicito.
-
-        Content negotiation tramite header `Accept`:
-        - `application/json` (default) → metadati locali dell'avviso (`Avviso`);
-        - `application/pdf` → stampa binaria generata dal microservizio
-          `govpay-stampe`. Endpoint allineato a V1 `/avvisi/{idDominio}/{numeroAvviso}`:
-          genera il PDF dell'avviso della singola pendenza anche quando
-          appartiene a un'opzione a piu' rate: un bollettino per pendenza. L'avviso
-          complessivo della posizione e' `/posizioni-debitorie/{idA2A}/{idPosizioneDebitoria}/avviso`.
+        pendenza, evitando al client il lookup esplicito. La stampa in PDF si richiede
+        con `POST` sullo stesso percorso.
 
         ACL: se l'operatore non ha visibilita' sul dominio della pendenza,
         viene restituito 404 (no leak di esistenza). Se la pendenza non ha
@@ -1721,25 +1714,13 @@ paths:
           schema:
             type: string
             pattern: '^[a-zA-Z0-9\-_]{1,35}$'
-        - name: linguaSecondaria
-          in: query
-          required: false
-          description: |
-            Lingua secondaria per la stampa bilingue dell'avviso. Significativa
-            solo in `application/pdf`. Vedi schema `LinguaSecondaria`.
-          schema:
-            $ref: '#/components/schemas/LinguaSecondaria'
       responses:
         '200':
-          description: Avviso (formato dipende dall'header `Accept`).
+          description: Dati dell'avviso.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Avviso'
-            application/pdf:
-              schema:
-                type: string
-                format: binary
         '401':
           description: Autenticazione mancante o non valida.
           content:
@@ -1755,8 +1736,75 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '406':
+          description: Header `Accept` non compatibile con `application/json`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      tags:
+        - Pendenze
+      operationId: stampaAvvisoPendenza
+      summary: Stampa in PDF dell'avviso di pagamento di una pendenza.
+      description: |
+        Genera il PDF dell'avviso della singola pendenza, anche quando appartiene a un'opzione
+        a piu' rate: un bollettino per pendenza. L'avviso complessivo della posizione e'
+        `/posizioni-debitorie/{idA2A}/{idPosizioneDebitoria}/avviso`.
+
+        Lingua secondaria e testi si indicano nel corpo, facoltativo (vedi
+        `PersonalizzazioneAvviso`); `causaleTradotta` e' la traduzione della causale della
+        pendenza. I testi salvati sulla pendenza non vengono usati.
+
+        ACL e 404 come per il `GET` sullo stesso percorso.
+      parameters:
+        - name: idA2A
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9\-_]{1,35}$'
+        - name: idPendenza
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9\-_]{1,35}$'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonalizzazioneAvviso'
+      responses:
+        '200':
+          description: PDF dell'avviso. Il file si chiama `{idDominio}_{numeroAvviso}.pdf`.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Corpo non valido, oppure `linguaSecondaria` senza `causaleTradotta`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Autenticazione mancante o non valida.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
           description: |
-            Header `Accept` non compatibile con `application/json` o `application/pdf`.
+            Pendenza non trovata, non visibile per l'operatore corrente, oppure
+            priva di `numeroAvviso`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Header `Accept` non compatibile con `application/pdf`.
           content:
             application/problem+json:
               schema:
@@ -1897,11 +1945,11 @@ paths:
                 $ref: '#/components/schemas/Problem'
 
   /posizioni-debitorie/{idA2A}/{idPosizioneDebitoria}/avviso:
-    get:
+    post:
       tags:
         - Posizioni debitorie
-      operationId: getAvvisoPosizioneDebitoria
-      summary: Avviso di pagamento PDF complessivo di una posizione debitoria.
+      operationId: stampaAvvisoPosizioneDebitoria
+      summary: Stampa in PDF dell'avviso di pagamento complessivo di una posizione debitoria.
       description: |
         Genera il PDF dell'avviso di un debitore della posizione, con le sue opzioni di
         pagamento. Si stampano le pendenze ancora `NON_ESEGUITO` di ogni opzione, in ordine
@@ -1914,8 +1962,14 @@ paths:
           due pagamenti a soglia sulla stessa pagina;
         - altrimenti un avviso con una pagina per opzione.
 
-        Solo in italiano. `idDebitore` e' obbligatorio se la posizione ha piu' di un debitore
-        attivo: ogni debitore ha i propri numeri avviso e un PDF non mescola persone diverse.
+        `idDebitore` e' obbligatorio se la posizione ha piu' di un debitore attivo: ogni
+        debitore ha i propri numeri avviso e un PDF non mescola persone diverse.
+
+        Lingua secondaria e testi si indicano nel corpo, facoltativo (vedi
+        `PersonalizzazioneAvviso`), e valgono per ogni layout; `causaleTradotta` e' la
+        traduzione della descrizione della posizione. Per gli avvisi CdS si utilizza
+        l'informativa standard pagoPA, tradotta nella lingua richiesta; `informativaImporto`
+        e `informativaImportoTradotta` non vengono applicate.
 
         ACL: la posizione deve essere visibile e l'operatore deve vedere **tutte** le pendenze
         da stampare, altrimenti 404 (no leak di esistenza): un avviso con rate mancanti non
@@ -1941,6 +1995,12 @@ paths:
           schema:
             type: string
             maxLength: 35
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonalizzazioneAvviso'
       responses:
         '200':
           description: PDF dell'avviso. Il file si chiama `{idPosizioneDebitoria}.pdf`.
@@ -1950,7 +2010,9 @@ paths:
                 type: string
                 format: binary
         '400':
-          description: '`idDebitore` mancante con piu'' debitori attivi.'
+          description: |
+            Corpo non valido, `linguaSecondaria` senza `causaleTradotta`, oppure
+            `idDebitore` mancante con piu' debitori attivi.
           content:
             application/problem+json:
               schema:
@@ -7903,8 +7965,9 @@ components:
     PosizioneDebitoriaLinks:
       type: object
       description: |
-        Hyperlink della posizione. `avviso` e' il PDF complessivo, sempre presente: con piu'
-        debitori attivi il client aggiunge il parametro `idDebitore`.
+        Hyperlink della posizione. `avviso`, sempre presente, si usa con `POST` per ottenere
+        il PDF complessivo: con piu' debitori attivi il client aggiunge il parametro
+        `idDebitore`.
       required:
         - avviso
       properties:
@@ -8010,21 +8073,39 @@ components:
       description: |
         Lingua secondaria per province bilingui.
 
-        Semantica equivalente a V1 (`it.govpay.core.beans.tracciati.LinguaSecondaria`):
-        - **`DE`/`EN`/`FR`/`SL`**: forza la stampa bilingue con la lingua indicata,
-          sovrascrivendo l'eventuale default impostato sulla pendenza.
-        - **`NONE`**: forza la stampa solo in italiano, sovrascrivendo l'eventuale
-          default bilingue impostato sulla pendenza. In V1 questo valore era
-          denominato `FALSE`; e' stato rinominato in `NONE` in V2 per leggibilita',
-          la semantica e' identica.
-        - **Parametro assente**: usa il default della pendenza (`proprietaPendenza.linguaSecondaria`).
-          Se anche il default e' assente, l'avviso e' in solo italiano.
+        - **`DE`/`EN`/`FR`/`SL`**: stampa bilingue con la lingua indicata.
+        - **`NONE`**: solo italiano. In V1 questo valore era denominato `FALSE`.
       enum:
         - DE
         - EN
         - FR
         - SL
         - NONE
+
+    PersonalizzazioneAvviso:
+      type: object
+      description: Lingua secondaria e testi dell'avviso di pagamento da stampare.
+      properties:
+        linguaSecondaria:
+          $ref: '#/components/schemas/LinguaSecondaria'
+        causaleTradotta:
+          type: string
+          description: |
+            Oggetto del pagamento tradotto nella lingua secondaria: la causale nella stampa
+            di una pendenza, la descrizione nella stampa di una posizione debitoria.
+            Richiesto, non vuoto, con una lingua secondaria diversa da `NONE`. Senza
+            `linguaSecondaria`, o con `NONE`, l'avviso e' solo in italiano.
+        informativaImporto:
+          type: string
+          maxLength: 255
+          description: |
+            Se valorizzato, sostituisce il testo standard della nota informativa
+            sull'importo, anche nell'avviso solo in italiano. Se stringa vuota,
+            l'informativa viene omessa.
+        informativaImportoTradotta:
+          type: string
+          maxLength: 255
+          description: Versione tradotta di `informativaImporto`, nella lingua secondaria.
 
     PendenzaExpand:
       type: string
@@ -8048,7 +8129,8 @@ components:
       type: object
       description: |
         Collezione di hyperlink relativi alla pendenza. Le chiavi `informazioniDebitore`,
-        `ricevute` e `posizioneDebitoria` sono sempre presenti; `avviso` e' condizionale (vedi descrizione di `Pendenza`).
+        `ricevute` e `posizioneDebitoria` sono sempre presenti; `avviso` e' condizionale (vedi descrizione di `Pendenza`):
+        `GET` ne restituisce i dati, `POST` il PDF.
         Lo schema accetta `additionalProperties` di tipo `Link` per consentire l'aggiunta
         non-breaking di chiavi future (rpp, pagamenti, allegati, ...).
       required:

@@ -42,7 +42,7 @@ class StampePayloadContractTest {
 
     private static final String SPEC = "/openapi/govpay-stampe.yaml";
 
-    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper(JsonMapper.shared());
+    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper();
     private final ObjectMapper json = JsonMapper.builder().findAndAddModules().build();
 
     @Test
@@ -138,7 +138,7 @@ class StampePayloadContractTest {
         prima.getOpzionePagamento().addPendenza(seconda);
 
         Map<String, Object> payload = json.convertValue(
-                mapper.toPaymentNoticeRate(List.of(prima, seconda), RISOLUTORE), Map.class);
+                mapper.toPaymentNoticeRate(List.of(prima, seconda), RISOLUTORE, null), Map.class);
 
         assertRequired(payload, resolve(schemas, "PaymentNotice"), "PaymentNotice");
         List<Map<String, Object>> rate = (List<Map<String, Object>>) payload.get("instalments");
@@ -158,7 +158,7 @@ class StampePayloadContractTest {
         seconda.getOpzionePagamento().addPendenza(terza);
 
         Map<String, Object> payload = json.convertValue(mapper.toPaymentNoticeOpzioni(
-                List.of(List.of(prima), List.of(seconda, terza)), RISOLUTORE), Map.class);
+                List.of(List.of(prima), List.of(seconda, terza)), RISOLUTORE, null), Map.class);
 
         assertRequired(payload, resolve(schemas, "PaymentNotice"), "PaymentNotice");
         List<Map<String, Object>> opzioni = (List<Map<String, Object>>) payload.get("options");
@@ -178,7 +178,7 @@ class StampePayloadContractTest {
                 "001123456789012349");
 
         Map<String, Object> payload = json.convertValue(
-                mapper.toCdsViolation(List.of(List.of(ridotto), List.of(scontato)), RISOLUTORE), Map.class);
+                mapper.toCdsViolation(List.of(List.of(ridotto), List.of(scontato)), RISOLUTORE, null), Map.class);
 
         assertRequired(payload, resolve(schemas, "CdsViolation"), "CdsViolation");
         assertRequired((Map<String, Object>) payload.get("reduced_amount"), resolve(schemas, "Amount"), "Amount");

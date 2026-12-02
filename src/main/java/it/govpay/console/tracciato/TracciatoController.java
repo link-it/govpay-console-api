@@ -116,7 +116,7 @@ public class TracciatoController implements PendenzeTracciatiApi {
      * Il service scrive il body direttamente su {@link HttpServletResponse}
      * (streaming, evita di passare per gli {@code HttpMessageConverter} che
      * non saprebbero gestire indifferentemente JSON/CSV sullo stesso metodo).
-     * Stesso pattern di {@code PendenzaController#getPendenzaAvviso}.
+     * Stesso pattern di {@code PendenzaController#stampaAvvisoPendenza}.
      */
     @Override
     public ResponseEntity<TracciatoPendenzePost> getTracciatoPendenzeRichiesta(Long id) {
