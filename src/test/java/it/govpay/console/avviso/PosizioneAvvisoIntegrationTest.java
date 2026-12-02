@@ -249,6 +249,16 @@ class PosizioneAvvisoIntegrationTest {
     }
 
     @Test
+    void unaSoluzioneUnicaConPiuPendenzeNonVieneStampataComePianoRateale() throws Exception {
+        Pendenza prima = opzioneUnica("POS-UNICA-2", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
+        PendenzaV3Fixtures.rataNellaStessaOpzione(em, prima, dati("POS-UNICA-2-B", "012345678901234568"), 2);
+        stampeRisponde();
+
+        stampa("POS-UNICA-2").andExpect(status().isUnprocessableEntity());
+        verify(stampeClient, never()).streamPaymentNotice(any(), any());
+    }
+
+    @Test
     void ilPianoRatealeStampaUnAvvisoConTutteLeRate() throws Exception {
         Pendenza prima = opzioneUnica("POS-RATE", "012345678901234567", TipologiaOpzionePagamento.PIANO_RATEALE);
         PendenzaV3Fixtures.rataNellaStessaOpzione(em, prima, dati("POS-RATE-2", "012345678901234568"), 2);
@@ -279,7 +289,7 @@ class PosizioneAvvisoIntegrationTest {
     }
 
     @Test
-    void piuOpzioniAlternativeStampanoUnaPaginaPerOpzione() throws Exception {
+    void rataUnicaEPianoRatealeStampanoUnSoloAvvisoConFullEInstalments() throws Exception {
         Pendenza unica = opzioneUnica("POS-OPZ", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
         Pendenza rate = altraOpzione(unica, "POS-OPZ-R1", "012345678901234568", TipologiaOpzionePagamento.PIANO_RATEALE);
         PendenzaV3Fixtures.rataNellaStessaOpzione(em, rate, dati("POS-OPZ-R2", "012345678901234569"), 2);
@@ -288,9 +298,18 @@ class PosizioneAvvisoIntegrationTest {
         stampa("POS-OPZ").andExpect(status().isOk());
 
         PaymentNotice payload = payloadInviato();
-        assertThat(payload.getOptions()).hasSize(2);
-        assertThat(payload.getOptions().get(0).getFull().getNoticeNumber()).isEqualTo("012345678901234567");
-        assertThat(payload.getOptions().get(1).getInstalments()).hasSize(2);
+        assertThat(payload.getOptions()).isEmpty();
+        assertThat(payload.getFull().getNoticeNumber()).isEqualTo("012345678901234567");
+        assertThat(payload.getInstalments()).hasSize(2);
+    }
+
+    @Test
+    void dueRateUnicheAlternativeSonoRifiutate() throws Exception {
+        Pendenza prima = opzioneUnica("POS-DUE", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
+        altraOpzione(prima, "POS-DUE-B", "012345678901234568", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
+        stampeRisponde();
+
+        stampa("POS-DUE").andExpect(status().isUnprocessableEntity());
     }
 
     @Test
@@ -417,14 +436,15 @@ class PosizioneAvvisoIntegrationTest {
     }
 
     @Test
-    void laPersonalizzazioneVieneApplicataAPiuOpzioni() throws Exception {
+    void laPersonalizzazioneVieneApplicataARataUnicaEPianoRateale() throws Exception {
         Pendenza unica = opzioneUnica("POS-L3", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
-        altraOpzione(unica, "POS-L3-R", "012345678901234568", TipologiaOpzionePagamento.PIANO_RATEALE);
+        Pendenza rate = altraOpzione(unica, "POS-L3-R", "012345678901234568", TipologiaOpzionePagamento.PIANO_RATEALE);
+        PendenzaV3Fixtures.rataNellaStessaOpzione(em, rate, dati("POS-L3-R2", "012345678901234569"), 2);
         stampeRisponde();
 
         stampa("POS-L3", PERSONALIZZAZIONE).andExpect(status().isOk());
 
-        assertThat(payloadInviato().getOptions()).hasSize(2);
+        assertThat(payloadInviato().getInstalments()).hasSize(2);
         verificaPersonalizzazione(payloadInviato());
     }
 
@@ -647,9 +667,14 @@ class PosizioneAvvisoIntegrationTest {
         operatoreSoloTari();
         TipoVersamentoDominio tvdImu = tipoImu();
         Pendenza tari = opzioneUnica("POS-MISTA", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
-        PendenzaV3Fixtures.pendenzaNellaStessaPosizione(em, tari, new Dati(app.getId(), domA.getId(),
+        Pendenza imu = PendenzaV3Fixtures.pendenzaNellaStessaPosizione(em, tari, new Dati(app.getId(), domA.getId(),
                 tvdImu.getTipoVersamento().getId(), tvdImu.getId(), null, "POS-MISTA-IMU", "012345678901234568",
-                "RSSMRA80A01H501U", 100.0, StatoPendenza.NON_ESEGUITO, 0));
+                "RSSMRA80A01H501U", 100.0, StatoPendenza.NON_ESEGUITO, 0, null, null,
+                TipologiaOpzionePagamento.PIANO_RATEALE, null, null));
+        PendenzaV3Fixtures.rataNellaStessaOpzione(em, imu, new Dati(app.getId(), domA.getId(),
+                tvdImu.getTipoVersamento().getId(), tvdImu.getId(), null, "POS-MISTA-IMU-2", "012345678901234569",
+                "RSSMRA80A01H501U", 100.0, StatoPendenza.NON_ESEGUITO, 0, null, null,
+                TipologiaOpzionePagamento.PIANO_RATEALE, null, null), 2);
         stampeRisponde();
 
         mvc.perform(post(url("POS-MISTA")).accept(MediaType.APPLICATION_PDF).with(httpBasic("solo-tari", PASSWORD)))

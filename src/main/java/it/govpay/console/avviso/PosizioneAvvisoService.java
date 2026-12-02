@@ -114,6 +114,11 @@ public class PosizioneAvvisoService {
         String operazione = "payment_notice";
         if (opzioni.size() == 1) {
             List<Pendenza> pendenze = opzioni.get(0);
+            if (pendenze.size() > 1 && !AvvisoPdfPayloadMapper.sonoRatePianoRateale(pendenze)) {
+                throw new AvvisoNonDisponibileException("Avviso non disponibile per la posizione debitoria "
+                        + "[idA2A: " + idA2A + " | idPosizioneDebitoria: " + idPosizioneDebitoria
+                        + "]: l'opzione di pagamento ha più pendenze ma non è un piano rateale.");
+            }
             PaymentNotice payload = pendenze.size() == 1
                     ? pdfPayloadMapper.toPaymentNoticeDocumento(pendenze.get(0), risolutore, personalizzazione)
                     : pdfPayloadMapper.toPaymentNoticeRate(pendenze, risolutore, personalizzazione);
@@ -126,10 +131,15 @@ public class PosizioneAvvisoService {
             PaymentNotice payload = pdfPayloadMapper.toPaymentNoticeSoglie(
                     opzioni.stream().map(o -> o.get(0)).toList(), risolutore, personalizzazione);
             chiamata = output -> stampeClient.streamPaymentNotice(payload, output);
-        } else {
-            PaymentNotice payload = pdfPayloadMapper.toPaymentNoticeOpzioni(opzioni, risolutore,
+        } else if (AvvisoPdfPayloadMapper.sonoUnicaEPianoRateale(opzioni)) {
+            PaymentNotice payload = pdfPayloadMapper.toPaymentNoticeUnicaERate(opzioni, risolutore,
                     personalizzazione);
             chiamata = output -> stampeClient.streamPaymentNotice(payload, output);
+        } else {
+            throw new AvvisoNonDisponibileException("Avviso non disponibile per la posizione debitoria "
+                    + "[idA2A: " + idA2A + " | idPosizioneDebitoria: " + idPosizioneDebitoria + "]: con più opzioni "
+                    + "di pagamento pagabili la stampa è prevista solo per rata unica e piano rateale con almeno due "
+                    + "rate, ridotto e scontato, entro e oltre.");
         }
 
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
