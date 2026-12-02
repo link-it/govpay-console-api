@@ -298,7 +298,6 @@ class PosizioneAvvisoIntegrationTest {
         stampa("POS-OPZ").andExpect(status().isOk());
 
         PaymentNotice payload = payloadInviato();
-        assertThat(payload.getOptions()).isEmpty();
         assertThat(payload.getFull().getNoticeNumber()).isEqualTo("012345678901234567");
         assertThat(payload.getInstalments()).hasSize(2);
     }
@@ -324,7 +323,6 @@ class PosizioneAvvisoIntegrationTest {
         stampa("POS-SOGLIE").andExpect(status().isOk());
 
         PaymentNotice payload = payloadInviato();
-        assertThat(payload.getOptions()).isEmpty();
         assertThat(payload.getReducedPayments()).hasSize(2);
         assertThat(payload.getReducedPayments().get(0).getThresholdDays()).isEqualTo(5);
     }

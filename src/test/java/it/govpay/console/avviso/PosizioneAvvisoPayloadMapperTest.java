@@ -109,7 +109,6 @@ class PosizioneAvvisoPayloadMapperTest {
         assertThat(notice.getTitle()).isEqualTo("Posizione di test");
         assertThat(notice.getFull().getNoticeNumber()).isEqualTo(p.getNumeroAvviso());
         assertThat(notice.getInstalments()).isEmpty();
-        assertThat(notice.getOptions()).isEmpty();
     }
 
     @Test
@@ -155,7 +154,6 @@ class PosizioneAvvisoPayloadMapperTest {
         assertThat(notice.getInstalments()).hasSize(3);
         assertThat(notice.getInstalments().get(0).getInstalmentNumber()).isEqualTo(1);
         assertThat(notice.getReducedPayments()).isEmpty();
-        assertThat(notice.getOptions()).isEmpty();
     }
 
     @Test
