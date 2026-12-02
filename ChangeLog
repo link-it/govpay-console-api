@@ -1,3 +1,17 @@
+2026-12-01  Giuliano Pintori <pintori@link.it>
+
+	* [Avvisi] Issue #157 Lingua secondaria e testi dell'avviso indicati
+	nella richiesta di stampa (schema PersonalizzazioneAvviso: linguaSecondaria,
+	causaleTradotta, informativaImporto, informativaImportoTradotta).
+	Modifiche non compatibili: il PDF della pendenza si richiede con POST
+	(operazione stampaAvvisoPendenza) e il GET restituisce solo i dati in
+	JSON, senza il parametro linguaSecondaria; la stampa della posizione
+	debitoria passa da GET a POST (stampaAvvisoPosizioneDebitoria).
+	I testi salvati nelle proprieta della pendenza non sono piu' usati per la
+	stampa. Con una seconda lingua la causale tradotta e' obbligatoria e non
+	vuota (400). Nell'avviso per il Codice della Strada la nota sull'importo
+	non e' personalizzabile.
+
 2026-11-30  Giuliano Pintori <pintori@link.it>
 
 	* [Date] Issue #148 Date in ora Europe/Rome, come le colonne con data e

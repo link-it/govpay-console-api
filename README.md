@@ -21,8 +21,8 @@ Gruppi di operazioni esposti (specifica in [src/main/resources/openapi/openapi.y
 | Gruppo | Path principali | Descrizione |
 |--------|-----------------|-------------|
 | Autenticazione e profilo | `/auth/login`, `/auth/logout`, `/auth/methods`, `/profilo` | Login, logout, metodi di autenticazione attivi, profilo e ACL dell'operatore |
-| Pendenze | `/pendenze`, `/pendenze/{idA2A}/{idPendenza}/informazioniDebitore`, `/pendenze/{idA2A}/{idPendenza}/avviso` | Ricerca e dettaglio delle pendenze (modello v3, un debitore per opzione di pagamento), anagrafica del debitore, avviso di pagamento in PDF |
-| Posizioni debitorie | `/posizioni-debitorie/{idA2A}/{idPosizioneDebitoria}`, `.../avviso` | Dettaglio della posizione con debitori, opzioni di pagamento e pendenze; avviso PDF complessivo |
+| Pendenze | `/pendenze`, `/pendenze/{idA2A}/{idPendenza}/informazioniDebitore`, `/pendenze/{idA2A}/{idPendenza}/avviso` | Ricerca e dettaglio delle pendenze (modello v3, un debitore per opzione di pagamento), anagrafica del debitore, avviso di pagamento: dati con `GET`, PDF con `POST`, con lingua secondaria e testi indicati nella richiesta |
+| Posizioni debitorie | `/posizioni-debitorie/{idA2A}/{idPosizioneDebitoria}`, `.../avviso` | Dettaglio della posizione con debitori, opzioni di pagamento e pendenze; avviso PDF complessivo con `POST`, con lingua secondaria e testi indicati nella richiesta |
 | Tracciati | `/pendenze/tracciati` | Caricamento massivo di pendenze (JSON o CSV) e consultazione dell'esito |
 | Ricevute | `/ricevute`, `/ricevute/recuperi` | Ricerca delle ricevute, RPT e RT, caricamento manuale di una RT, recupero puntuale da pagoPA |
 | Rendicontazioni e riconciliazioni | `/flussi-rendicontazione`, `/riconciliazioni` | Flussi di rendicontazione, riconciliazione degli incassi |

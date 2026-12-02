@@ -1,7 +1,7 @@
 package it.govpay.console.avviso;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -113,7 +113,7 @@ class AvvisoNotConfiguredTest {
 
     @Test
     void returns503WhenStampeBaseUrlIsBlank() throws Exception {
-        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-503/avviso")
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-503/avviso")
                         .accept(MediaType.APPLICATION_PDF)
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isServiceUnavailable())

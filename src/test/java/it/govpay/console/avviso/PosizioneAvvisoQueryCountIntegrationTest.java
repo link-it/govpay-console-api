@@ -136,7 +136,7 @@ class PosizioneAvvisoQueryCountIntegrationTest {
         em.flush();
         em.clear();
         statistics.clear();
-        service.stampa(APP, iupd, null, new MockHttpServletRequest(), new MockHttpServletResponse());
+        service.stampa(APP, iupd, null, null, new MockHttpServletRequest(), new MockHttpServletResponse());
         return statistics.getPrepareStatementCount();
     }
 
@@ -157,7 +157,7 @@ class PosizioneAvvisoQueryCountIntegrationTest {
         em.flush();
         em.clear();
 
-        service.stampa(APP, iupd, null, new MockHttpServletRequest(), new MockHttpServletResponse());
+        service.stampa(APP, iupd, null, null, new MockHttpServletRequest(), new MockHttpServletResponse());
 
         ArgumentCaptor<PaymentNotice> captor = ArgumentCaptor.forClass(PaymentNotice.class);
         verify(stampeClient).streamPaymentNotice(captor.capture(), any());

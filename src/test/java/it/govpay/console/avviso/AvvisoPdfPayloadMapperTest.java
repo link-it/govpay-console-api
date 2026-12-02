@@ -11,6 +11,7 @@ import java.util.Base64;
 
 import org.junit.jupiter.api.Test;
 
+import it.govpay.console.model.PersonalizzazioneAvviso;
 import it.govpay.console.entity.Dominio;
 import it.govpay.console.entity.IbanAccredito;
 import it.govpay.console.entity.Stazione;
@@ -27,11 +28,10 @@ import it.govpay.pendenze.model.TipologiaOpzionePagamento;
 import it.govpay.stampe.client.model.Languages;
 import it.govpay.stampe.client.model.PaymentNotice;
 import it.govpay.stampe.client.model.ThresholdType;
-import tools.jackson.databind.json.JsonMapper;
 
 class AvvisoPdfPayloadMapperTest {
 
-    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper(JsonMapper.shared());
+    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper();
 
     private static Dominio dominio() {
         Stazione stazione = new Stazione();
@@ -77,7 +77,7 @@ class AvvisoPdfPayloadMapperTest {
         return i;
     }
 
-    private PaymentNotice notice(Pendenza p, Dominio dominio, LinguaSecondaria lingua) {
+    private PaymentNotice notice(Pendenza p, Dominio dominio, PersonalizzazioneAvviso lingua) {
         return mapper.toPaymentNotice(p, dominio, null, lingua);
     }
 
@@ -448,95 +448,54 @@ class AvvisoPdfPayloadMapperTest {
         assertThat(AvvisoPdfPayloadMapper.isPendenzaMbt(p)).isTrue();
     }
 
-    // --- bilinguismo e informativa: letti da Pendenza.proprieta (JSON) ---
+    // --- bilinguismo e informativa: dalla richiesta ---
 
-    @Test
-    void secondLanguageRifiutataSenzaCausaleTradottaInProprieta() {
-        Pendenza p = pendenza();
-        Dominio dominio = dominio();
-
-        assertThatThrownBy(() -> notice(p, dominio, LinguaSecondaria.EN))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("causale tradotta");
+    private static PersonalizzazioneAvviso personalizzazione(LinguaSecondaria lingua, String causaleTradotta,
+            String informativaImporto, String informativaImportoTradotta) {
+        return new PersonalizzazioneAvviso().linguaSecondaria(lingua).causaleTradotta(causaleTradotta)
+                .informativaImporto(informativaImporto).informativaImportoTradotta(informativaImportoTradotta);
     }
 
     @Test
-    void secondLanguageTitleLettaDaProprieta() {
-        Pendenza p = pendenza();
-        p.setProprieta("{\"linguaSecondariaCausale\": \"TARI payment 2026\"}");
+    void linguaECausaleDellaRichiestaFormanoLaSecondaLingua() {
+        PaymentNotice notice = notice(pendenza(), dominio(),
+                personalizzazione(LinguaSecondaria.EN, "TARI payment 2026", "Nota", "Custom text"));
 
-        PaymentNotice notice = notice(p, dominio(), LinguaSecondaria.EN);
-
+        assertThat(notice.getSecondLanguage().getBilinguism()).isTrue();
+        assertThat(notice.getSecondLanguage().getLanguage()).isEqualTo(Languages.EN);
         assertThat(notice.getSecondLanguage().getTitle()).isEqualTo("TARI payment 2026");
-    }
-
-    @Test
-    void secondLanguageInformativaImportoAssenteSenzaProprieta() {
-        Pendenza p = pendenza();
-        p.setProprieta("{\"linguaSecondariaCausale\": \"TARI payment 2026\"}");
-
-        PaymentNotice notice = notice(p, dominio(), LinguaSecondaria.EN);
-
-        assertThat(notice.getSecondLanguage().getInformativaImporto()).isNull();
-    }
-
-    @Test
-    void secondLanguageInformativaImportoLettaDaProprieta() {
-        Pendenza p = pendenza();
-        p.setProprieta("{\"linguaSecondariaCausale\": \"TARI payment 2026\", "
-                + "\"linguaSecondariaInformativaImportoAvviso\": \"Custom text\"}");
-
-        PaymentNotice notice = notice(p, dominio(), LinguaSecondaria.EN);
-
         assertThat(notice.getSecondLanguage().getInformativaImporto()).isEqualTo("Custom text");
+        assertThat(notice.getInformativaImporto()).isEqualTo("Nota");
     }
 
     @Test
-    void informativaImportoAssenteSenzaProprieta() {
-        PaymentNotice notice = notice(pendenza(), dominio(), null);
-
-        assertThat(notice.getInformativaImporto()).isNull();
-    }
-
-    @Test
-    void informativaImportoLettaDaProprieta() {
-        Pendenza p = pendenza();
-        p.setProprieta("{\"informativaImportoAvviso\": \"Testo personalizzato\"}");
-
-        PaymentNotice notice = notice(p, dominio(), null);
-
-        assertThat(notice.getInformativaImporto()).isEqualTo("Testo personalizzato");
-    }
-
-    @Test
-    void informativaImportoVuotaOmetteLaNota() {
-        Pendenza p = pendenza();
-        p.setProprieta("{\"informativaImportoAvviso\": \"\"}");
-
-        PaymentNotice notice = notice(p, dominio(), null);
+    void informativaImportoVuotaInoltrataCosiComE() {
+        PaymentNotice notice = notice(pendenza(), dominio(), personalizzazione(null, null, "", null));
 
         assertThat(notice.getInformativaImporto()).isEmpty();
-    }
-
-    /** Campi non modellati (descrizioneImporto, ecc.) non devono far fallire il parsing. */
-    @Test
-    void informativaImportoIgnoraAltriCampiDiProprieta() {
-        Pendenza p = pendenza();
-        p.setProprieta("{\"linguaSecondaria\": \"eng\", \"informativaImportoAvviso\": \"Nota custom\", "
-                + "\"descrizioneImporto\": [{\"voce\": \"x\"}]}");
-
-        PaymentNotice notice = notice(p, dominio(), null);
-
-        assertThat(notice.getInformativaImporto()).isEqualTo("Nota custom");
+        assertThat(notice.getSecondLanguage()).isNull();
     }
 
     @Test
-    void informativaImportoAssenteConProprietaMalformata() {
+    void leProprietaDellaPendenzaNonSonoLette() {
         Pendenza p = pendenza();
-        p.setProprieta("{non e' json valido");
+        p.setProprieta("{\"linguaSecondariaCausale\": \"Salvata\", \"informativaImportoAvviso\": \"Nota salvata\"}");
 
         PaymentNotice notice = notice(p, dominio(), null);
 
+        assertThat(notice.getSecondLanguage()).isNull();
         assertThat(notice.getInformativaImporto()).isNull();
+    }
+
+    @Test
+    void causaleTradottaRichiestaSoloConUnaSecondaLingua() {
+        AvvisoPdfPayloadMapper.verificaCausaleTradotta(null);
+        AvvisoPdfPayloadMapper.verificaCausaleTradotta(personalizzazione(null, null, null, null));
+        AvvisoPdfPayloadMapper.verificaCausaleTradotta(personalizzazione(LinguaSecondaria.NONE, null, null, null));
+        PersonalizzazioneAvviso senzaCausale = personalizzazione(LinguaSecondaria.EN, " ", null, null);
+
+        assertThatThrownBy(() -> AvvisoPdfPayloadMapper.verificaCausaleTradotta(senzaCausale))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("causaleTradotta");
     }
 }

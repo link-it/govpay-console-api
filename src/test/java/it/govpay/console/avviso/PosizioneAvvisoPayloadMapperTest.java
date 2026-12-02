@@ -22,12 +22,11 @@ import it.govpay.pendenze.model.TipologiaOpzionePagamento;
 import it.govpay.stampe.client.model.CdsViolation;
 import it.govpay.stampe.client.model.PaymentNotice;
 import it.govpay.stampe.client.model.ThresholdType;
-import tools.jackson.databind.json.JsonMapper;
 
 /** Avvisi complessivi della posizione: un test per layout. */
 class PosizioneAvvisoPayloadMapperTest {
 
-    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper(JsonMapper.shared());
+    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper();
 
     private final Dominio dominio = dominio();
     private final Map<Pendenza, IbanAccredito> postali = new HashMap<>();
@@ -105,7 +104,7 @@ class PosizioneAvvisoPayloadMapperTest {
         Pendenza p = opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA, null, 1).get(0);
         p.setCausaleVersamento("causale della pendenza");
 
-        PaymentNotice notice = mapper.toPaymentNoticeDocumento(p, risolutore);
+        PaymentNotice notice = mapper.toPaymentNoticeDocumento(p, risolutore, null);
 
         assertThat(notice.getTitle()).isEqualTo("Posizione di test");
         assertThat(notice.getFull().getNoticeNumber()).isEqualTo(p.getNumeroAvviso());
@@ -117,7 +116,7 @@ class PosizioneAvvisoPayloadMapperTest {
     void ilPianoRatealeProduceUnaInstalmentPerRata() {
         List<Pendenza> rate = opzione(TipologiaOpzionePagamento.PIANO_RATEALE, null, 3);
 
-        PaymentNotice notice = mapper.toPaymentNoticeRate(rate, risolutore);
+        PaymentNotice notice = mapper.toPaymentNoticeRate(rate, risolutore, null);
 
         assertThat(notice.getFull()).isNull();
         assertThat(notice.getInstalments()).hasSize(3);
@@ -133,11 +132,11 @@ class PosizioneAvvisoPayloadMapperTest {
         List<Pendenza> rate = opzione(TipologiaOpzionePagamento.PIANO_RATEALE, null, 2);
         postali.put(rate.get(0), postale("IT60X0542811101000000123456"));
 
-        assertThat(mapper.toPaymentNoticeRate(rate, risolutore).getPostal()).isFalse();
+        assertThat(mapper.toPaymentNoticeRate(rate, risolutore, null).getPostal()).isFalse();
 
         postali.put(rate.get(1), postale("IT60X0542811101000000123456"));
 
-        PaymentNotice notice = mapper.toPaymentNoticeRate(rate, risolutore);
+        PaymentNotice notice = mapper.toPaymentNoticeRate(rate, risolutore, null);
         assertThat(notice.getPostal()).isTrue();
         assertThat(notice.getInstalments().get(0).getIban().getIbanCode()).isEqualTo("IT60X0542811101000000123456");
     }
@@ -150,7 +149,7 @@ class PosizioneAvvisoPayloadMapperTest {
                 opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA, null, 1),
                 opzione(TipologiaOpzionePagamento.PIANO_RATEALE, null, 3));
 
-        PaymentNotice notice = mapper.toPaymentNoticeOpzioni(opzioni, risolutore);
+        PaymentNotice notice = mapper.toPaymentNoticeOpzioni(opzioni, risolutore, null);
 
         assertThat(notice.getOptions()).hasSize(2);
         assertThat(notice.getOptions().get(0).getFull().getNoticeNumber())
@@ -166,7 +165,7 @@ class PosizioneAvvisoPayloadMapperTest {
         dominio.setPagamentoSito(Boolean.TRUE);
         Pendenza p = opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA, null, 1).get(0);
 
-        assertThat(mapper.toPaymentNoticeDocumento(p, risolutore).getCreditor().getPayOnWebsite()).isTrue();
+        assertThat(mapper.toPaymentNoticeDocumento(p, risolutore, null).getCreditor().getPayOnWebsite()).isTrue();
     }
 
     @Test
@@ -174,7 +173,7 @@ class PosizioneAvvisoPayloadMapperTest {
         dominio.setPagamentoSito(Boolean.FALSE);
         Pendenza p = opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA, null, 1).get(0);
 
-        assertThat(mapper.toPaymentNoticeDocumento(p, risolutore).getCreditor().getPayOnWebsite()).isFalse();
+        assertThat(mapper.toPaymentNoticeDocumento(p, risolutore, null).getCreditor().getPayOnWebsite()).isFalse();
     }
 
     // --- soglie temporali ---
@@ -186,7 +185,7 @@ class PosizioneAvvisoPayloadMapperTest {
         List<List<Pendenza>> opzioni = List.of(oltre, entro);
 
         assertThat(AvvisoPdfPayloadMapper.sonoTutteSoglie(opzioni)).isTrue();
-        PaymentNotice notice = mapper.toPaymentNoticeSoglie(List.of(oltre.get(0), entro.get(0)), risolutore);
+        PaymentNotice notice = mapper.toPaymentNoticeSoglie(List.of(oltre.get(0), entro.get(0)), risolutore, null);
 
         assertThat(notice.getFull()).isNull();
         assertThat(notice.getReducedPayments()).hasSize(2);
@@ -201,7 +200,7 @@ class PosizioneAvvisoPayloadMapperTest {
         List<Pendenza> oltre = opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA_OLTRE, 10, 1);
         List<Pendenza> entro = opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA_ENTRO, 10, 1);
 
-        PaymentNotice notice = mapper.toPaymentNoticeSoglie(List.of(oltre.get(0), entro.get(0)), risolutore);
+        PaymentNotice notice = mapper.toPaymentNoticeSoglie(List.of(oltre.get(0), entro.get(0)), risolutore, null);
 
         assertThat(notice.getReducedPayments().get(0).getThresholdType()).isEqualTo(ThresholdType.ENTRO);
     }
@@ -211,7 +210,7 @@ class PosizioneAvvisoPayloadMapperTest {
         Pendenza p = opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA_ENTRO, 5, 1).get(0);
         p.getOpzionePagamento().setDataScadenza(LocalDate.of(2026, 12, 31));
 
-        PaymentNotice notice = mapper.toPaymentNoticeSoglie(List.of(p), risolutore);
+        PaymentNotice notice = mapper.toPaymentNoticeSoglie(List.of(p), risolutore, null);
 
         assertThat(notice.getReducedPayments().get(0).getDueDate()).isEqualTo(LocalDate.of(2026, 12, 31));
     }
@@ -226,7 +225,7 @@ class PosizioneAvvisoPayloadMapperTest {
 
         assertThat(AvvisoPdfPayloadMapper.sonoRidottoEScontato(opzioni)).isTrue();
         assertThat(AvvisoPdfPayloadMapper.sonoTutteSoglie(opzioni)).isFalse();
-        CdsViolation violazione = mapper.toCdsViolation(opzioni, risolutore);
+        CdsViolation violazione = mapper.toCdsViolation(opzioni, risolutore, null);
 
         assertThat(violazione.getReducedAmount().getNoticeNumber()).isEqualTo(ridotto.get(0).getNumeroAvviso());
         assertThat(violazione.getDiscountedAmount().getNoticeNumber()).isEqualTo(scontato.get(0).getNumeroAvviso());
@@ -240,11 +239,11 @@ class PosizioneAvvisoPayloadMapperTest {
         List<Pendenza> scontato = opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA_SCONTATO, null, 1);
         postali.put(ridotto.get(0), postale("IT60X0542811101000000123456"));
 
-        assertThat(mapper.toCdsViolation(List.of(ridotto, scontato), risolutore).getPostal()).isFalse();
+        assertThat(mapper.toCdsViolation(List.of(ridotto, scontato), risolutore, null).getPostal()).isFalse();
 
         postali.put(scontato.get(0), postale("IT60X0542811101000000654321"));
 
-        CdsViolation violazione = mapper.toCdsViolation(List.of(ridotto, scontato), risolutore);
+        CdsViolation violazione = mapper.toCdsViolation(List.of(ridotto, scontato), risolutore, null);
         assertThat(violazione.getPostal()).isTrue();
         assertThat(violazione.getReducedAmount().getIban().getIbanCode()).isEqualTo("IT60X0542811101000000123456");
         assertThat(violazione.getDiscountedAmount().getIban().getIbanCode()).isEqualTo("IT60X0542811101000000654321");
