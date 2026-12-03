@@ -150,22 +150,21 @@ class StampePayloadContractTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void avvisoConOpzioniSatisfiesStampeRequiredFields() throws Exception {
+    void avvisoConRataUnicaEPianoRatealeSatisfiesStampeRequiredFields() throws Exception {
         Map<String, Object> schemas = loadSchemas();
         Pendenza prima = sample();
         Pendenza seconda = altraOpzione(prima, TipologiaOpzionePagamento.PIANO_RATEALE, 1, "001123456789012347");
         Pendenza terza = altraOpzione(prima, TipologiaOpzionePagamento.PIANO_RATEALE, 2, "001123456789012348");
         seconda.getOpzionePagamento().addPendenza(terza);
 
-        Map<String, Object> payload = json.convertValue(mapper.toPaymentNoticeOpzioni(
+        Map<String, Object> payload = json.convertValue(mapper.toPaymentNoticeUnicaERate(
                 List.of(List.of(prima), List.of(seconda, terza)), RISOLUTORE, null), Map.class);
 
         assertRequired(payload, resolve(schemas, "PaymentNotice"), "PaymentNotice");
-        List<Map<String, Object>> opzioni = (List<Map<String, Object>>) payload.get("options");
-        assertThat(opzioni).hasSize(2);
-        assertRequired((Map<String, Object>) opzioni.get(0).get("full"), resolve(schemas, "Amount"), "Amount");
-        assertRequired(((List<Map<String, Object>>) opzioni.get(1).get("instalments")).get(0),
-                resolve(schemas, "Instalment"), "Instalment");
+        assertRequired((Map<String, Object>) payload.get("full"), resolve(schemas, "Amount"), "Amount");
+        List<Map<String, Object>> rate = (List<Map<String, Object>>) payload.get("instalments");
+        assertThat(rate).hasSize(2);
+        assertRequired(rate.get(0), resolve(schemas, "Instalment"), "Instalment");
     }
 
     @Test

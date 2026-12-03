@@ -29,7 +29,6 @@ import it.govpay.pendenze.entity.Pendenza;
 import it.govpay.pendenze.entity.VocePendenza;
 import it.govpay.pendenze.model.TipologiaOpzionePagamento;
 import it.govpay.stampe.client.model.PaymentNotice;
-import it.govpay.stampe.client.model.PaymentNoticeOption;
 import it.govpay.stampe.client.model.ThresholdPayment;
 import it.govpay.stampe.client.model.ThresholdType;
 
@@ -403,22 +402,30 @@ public class AvvisoPdfPayloadMapper {
     }
 
     /**
-     * Avviso con piu' opzioni alternative della stessa posizione, una per elemento di
-     * {@code options}. Postale solo se tutte le pendenze di tutte le opzioni hanno un IBAN
-     * postale.
+     * Avviso con la rata unica e il piano rateale dello stesso debito, sulla stessa pagina
+     * principale: {@code full} e {@code instalments}. Creditore, debitore, titolo e logo
+     * vengono dalla pendenza della rata unica. Il bollettino postale e' attivo solo se tutte
+     * le pendenze hanno un IBAN postale.
      *
-     * @param opzioni le pendenze pagabili di ciascuna opzione, almeno due opzioni
+     * @param opzioni le due opzioni pagabili, come verificato da {@link #sonoUnicaEPianoRateale};
+     *     le rate sono gia' filtrate e ordinate
      */
-    public PaymentNotice toPaymentNoticeOpzioni(List<List<Pendenza>> opzioni, Risolutore r,
+    public PaymentNotice toPaymentNoticeUnicaERate(List<List<Pendenza>> opzioni, Risolutore r,
             PersonalizzazioneAvviso personalizzazione) {
-        Pendenza prima = opzioni.get(0).get(0);
-        PaymentNotice notice = intestazione(prima, r.dominio(prima), descrizioneDi(prima));
-        notice.setPostal(opzioni.stream().flatMap(List::stream).allMatch(p -> r.iban(p) != null));
-        List<PaymentNoticeOption> options = new ArrayList<>(opzioni.size());
-        for (List<Pendenza> pendenzeOpzione : opzioni) {
-            options.add(toOption(pendenzeOpzione, r));
+        if (opzioni == null || !sonoUnicaEPianoRateale(opzioni)) {
+            throw new IllegalArgumentException("richiesti una rata unica e un piano rateale con almeno due rate");
         }
-        notice.setOptions(options);
+        Pendenza unica = opzioneDiTipologia(opzioni, TipologiaOpzionePagamento.SOLUZIONE_UNICA).get(0);
+        List<Pendenza> rate = opzioneDiTipologia(opzioni, TipologiaOpzionePagamento.PIANO_RATEALE);
+        Dominio dominio = r.dominio(unica);
+        PaymentNotice notice = intestazione(unica, dominio, descrizioneDi(unica));
+        notice.setPostal(r.iban(unica) != null && rate.stream().allMatch(p -> r.iban(p) != null));
+        notice.setFull(mapFullAmount(unica, dominio, r.iban(unica)));
+        List<Instalment> instalments = new ArrayList<>(rate.size());
+        for (Pendenza rata : rate) {
+            instalments.add(mapInstalment(rata, r.dominio(rata), r.iban(rata)));
+        }
+        notice.setInstalments(instalments);
         personalizza(notice, personalizzazione);
         return notice;
     }
@@ -503,25 +510,29 @@ public class AvvisoPdfPayloadMapper {
         return tipologie.contains(a) && tipologie.contains(b);
     }
 
-    /** Stessa scelta full/instalments/reduced_payments dell'avviso a rata unica, per un'opzione. */
-    private PaymentNoticeOption toOption(List<Pendenza> pendenzeOpzione, Risolutore r) {
-        PaymentNoticeOption option = new PaymentNoticeOption();
-        if (pendenzeOpzione.size() == 1) {
-            Pendenza unica = pendenzeOpzione.get(0);
-            Dominio dominio = r.dominio(unica);
-            if (isSogliaTemporale(unica)) {
-                option.setReducedPayments(List.of(mapReducedPayment(unica, dominio, r.iban(unica))));
-            } else {
-                option.setFull(mapFullAmount(unica, dominio, r.iban(unica)));
-            }
-            return option;
+    /**
+     * Esattamente due opzioni: una {@code SOLUZIONE_UNICA} con una pendenza e un
+     * {@code PIANO_RATEALE} con almeno due pendenze.
+     */
+    public static boolean sonoUnicaEPianoRateale(List<List<Pendenza>> opzioni) {
+        if (opzioni.size() != 2) {
+            return false;
         }
-        List<Instalment> instalments = new ArrayList<>(pendenzeOpzione.size());
-        for (Pendenza rata : pendenzeOpzione) {
-            instalments.add(mapInstalment(rata, r.dominio(rata), r.iban(rata)));
-        }
-        option.setInstalments(instalments);
-        return option;
+        List<Pendenza> unica = opzioneDiTipologia(opzioni, TipologiaOpzionePagamento.SOLUZIONE_UNICA);
+        List<Pendenza> piano = opzioneDiTipologia(opzioni, TipologiaOpzionePagamento.PIANO_RATEALE);
+        return unica != null && unica.size() == 1 && piano != null && piano.size() >= 2;
+    }
+
+    /** {@code true} se le pendenze appartengono a un'opzione {@code PIANO_RATEALE}. */
+    public static boolean sonoRatePianoRateale(List<Pendenza> pendenze) {
+        return pendenze.get(0).getOpzionePagamento().getTipologia() == TipologiaOpzionePagamento.PIANO_RATEALE;
+    }
+
+    private static List<Pendenza> opzioneDiTipologia(List<List<Pendenza>> opzioni, TipologiaOpzionePagamento tipologia) {
+        return opzioni.stream()
+                .filter(o -> o.get(0).getOpzionePagamento().getTipologia() == tipologia)
+                .findFirst()
+                .orElse(null);
     }
 
     /** Parte comune degli avvisi della posizione: lingua, creditore, debitore, titolo, logo. */

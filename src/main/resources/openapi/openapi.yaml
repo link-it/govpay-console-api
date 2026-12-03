@@ -1955,12 +1955,15 @@ paths:
         pagamento. Si stampano le pendenze ancora `NON_ESEGUITO` di ogni opzione, in ordine
         di rata. Il layout dipende dalle opzioni stampabili:
         - una sola opzione con una pendenza: avviso a rata unica;
-        - una sola opzione con piu' pendenze: avviso a rate;
+        - una sola opzione `PIANO_RATEALE` con piu' pendenze: avviso a rate; una
+          `SOLUZIONE_UNICA` con piu' pendenze e' rifiutata (422);
         - le due opzioni `SOLUZIONE_UNICA_RIDOTTO` e `SOLUZIONE_UNICA_SCONTATO`: avviso di
           violazione del Codice della Strada con i due importi;
         - le due opzioni `SOLUZIONE_UNICA_ENTRO` e `SOLUZIONE_UNICA_OLTRE`: un avviso con i
           due pagamenti a soglia sulla stessa pagina;
-        - altrimenti un avviso con una pagina per opzione.
+        - una opzione `SOLUZIONE_UNICA` con una pendenza e una `PIANO_RATEALE` con almeno due
+          pendenze: un avviso con la rata unica e le rate;
+        - ogni altra combinazione con piu' opzioni: 422.
 
         `idDebitore` e' obbligatorio se la posizione ha piu' di un debitore attivo: ogni
         debitore ha i propri numeri avviso e un PDF non mescola persone diverse.

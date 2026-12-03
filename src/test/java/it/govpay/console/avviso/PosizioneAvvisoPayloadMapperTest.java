@@ -109,7 +109,6 @@ class PosizioneAvvisoPayloadMapperTest {
         assertThat(notice.getTitle()).isEqualTo("Posizione di test");
         assertThat(notice.getFull().getNoticeNumber()).isEqualTo(p.getNumeroAvviso());
         assertThat(notice.getInstalments()).isEmpty();
-        assertThat(notice.getOptions()).isEmpty();
     }
 
     @Test
@@ -141,23 +140,59 @@ class PosizioneAvvisoPayloadMapperTest {
         assertThat(notice.getInstalments().get(0).getIban().getIbanCode()).isEqualTo("IT60X0542811101000000123456");
     }
 
-    // --- piu' opzioni ---
+    // --- rata unica e piano rateale ---
 
     @Test
-    void piuOpzioniAlternativeProduconoUnElementoOptionsPerOpzione() {
+    void rataUnicaEPianoRatealeProduconoFullEInstalmentsNelloStessoAvviso() {
         List<List<Pendenza>> opzioni = List.of(
                 opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA, null, 1),
                 opzione(TipologiaOpzionePagamento.PIANO_RATEALE, null, 3));
 
-        PaymentNotice notice = mapper.toPaymentNoticeOpzioni(opzioni, risolutore, null);
+        PaymentNotice notice = mapper.toPaymentNoticeUnicaERate(opzioni, risolutore, null);
 
-        assertThat(notice.getOptions()).hasSize(2);
-        assertThat(notice.getOptions().get(0).getFull().getNoticeNumber())
-                .isEqualTo(opzioni.get(0).get(0).getNumeroAvviso());
-        assertThat(notice.getOptions().get(0).getInstalments()).isEmpty();
-        assertThat(notice.getOptions().get(1).getFull()).isNull();
-        assertThat(notice.getOptions().get(1).getInstalments()).hasSize(3);
-        assertThat(notice.getFull()).isNull();
+        assertThat(notice.getFull().getNoticeNumber()).isEqualTo(opzioni.get(0).get(0).getNumeroAvviso());
+        assertThat(notice.getInstalments()).hasSize(3);
+        assertThat(notice.getInstalments().get(0).getInstalmentNumber()).isEqualTo(1);
+        assertThat(notice.getReducedPayments()).isEmpty();
+    }
+
+    @Test
+    void rataUnicaEPianoRatealeInOrdineInversoProduconoLoStessoAvviso() {
+        List<List<Pendenza>> opzioni = List.of(
+                opzione(TipologiaOpzionePagamento.PIANO_RATEALE, null, 2),
+                opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA, null, 1));
+
+        PaymentNotice notice = mapper.toPaymentNoticeUnicaERate(opzioni, risolutore, null);
+
+        assertThat(notice.getFull().getNoticeNumber()).isEqualTo(opzioni.get(1).get(0).getNumeroAvviso());
+        assertThat(notice.getInstalments()).hasSize(2);
+    }
+
+    @Test
+    void ilPredicatoUnicaEPianoRatealeRifiutaLeAltreCombinazioni() {
+        List<Pendenza> unica = opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA, null, 1);
+        List<Pendenza> altraUnica = opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA, null, 1);
+        List<Pendenza> pianoDueRate = opzione(TipologiaOpzionePagamento.PIANO_RATEALE, null, 2);
+        List<Pendenza> altroPiano = opzione(TipologiaOpzionePagamento.PIANO_RATEALE, null, 3);
+        List<Pendenza> pianoUnaRata = opzione(TipologiaOpzionePagamento.PIANO_RATEALE, null, 1);
+
+        assertThat(AvvisoPdfPayloadMapper.sonoUnicaEPianoRateale(List.of(unica, pianoDueRate))).isTrue();
+        assertThat(AvvisoPdfPayloadMapper.sonoUnicaEPianoRateale(List.of(unica, altraUnica))).isFalse();
+        assertThat(AvvisoPdfPayloadMapper.sonoUnicaEPianoRateale(List.of(pianoDueRate, altroPiano))).isFalse();
+        assertThat(AvvisoPdfPayloadMapper.sonoUnicaEPianoRateale(List.of(unica, pianoUnaRata))).isFalse();
+        assertThat(AvvisoPdfPayloadMapper.sonoUnicaEPianoRateale(List.of(unica, pianoDueRate, altroPiano))).isFalse();
+        assertThat(AvvisoPdfPayloadMapper.sonoUnicaEPianoRateale(List.of(unica))).isFalse();
+    }
+
+    @Test
+    void toPaymentNoticeUnicaERateRifiutaLeCombinazioniNonPreviste() {
+        List<List<Pendenza>> dueUniche = List.of(
+                opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA, null, 1),
+                opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA, null, 1));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> mapper.toPaymentNoticeUnicaERate(dueUniche, risolutore, null))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
