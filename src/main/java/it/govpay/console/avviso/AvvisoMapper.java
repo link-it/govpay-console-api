@@ -5,8 +5,8 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
-import it.govpay.console.common.CausaleVersamentoDecoder;
 import it.govpay.console.entity.Dominio;
 import it.govpay.console.entity.Stazione;
 import it.govpay.console.model.Avviso;
@@ -54,8 +54,8 @@ public class AvvisoMapper {
      * della sua posizione debitoria.
      */
     static String oggettoDelPagamento(Pendenza p) {
-        String causale = CausaleVersamentoDecoder.decodeSimple(p.getCausaleVersamento());
-        return causale != null ? causale : p.getOpzionePagamento().getPosizioneDebitoria().getDescrizione();
+        String causale = p.getCausaleVersamento();
+        return StringUtils.hasText(causale) ? causale : p.getOpzionePagamento().getPosizioneDebitoria().getDescrizione();
     }
 
     StatoAvviso mapStato(it.govpay.pendenze.model.StatoPendenza stato, OffsetDateTime dataScadenza) {

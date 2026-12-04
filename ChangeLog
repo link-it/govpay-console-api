@@ -1,3 +1,14 @@
+2026-12-09  Giuliano Pintori <pintori@link.it>
+
+	* [Pendenze] #161 La causale del versamento si legge in chiaro, senza
+	decodifica: con govpay#929 la patch 3.10.0 del core converte la colonna
+	causale_versamento da "01 " + base64 a testo semplice.
+	Eliminato CausaleVersamentoDecoder; lista e dettaglio delle pendenze,
+	avvisi (JSON e PDF) e ricevute (JSON e PDF) mostrano la causale come
+	salvata nel database. Senza causale l'oggetto dell'avviso resta la
+	descrizione della posizione debitoria. Non va usata su un database non
+	convertito.
+
 2026-12-01  Giuliano Pintori <pintori@link.it>
 
 	* [Avvisi] Issue #157 Lingua secondaria e testi dell'avviso indicati

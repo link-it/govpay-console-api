@@ -223,8 +223,7 @@ class StampePayloadContractTest {
         p.setNumeroAvviso("001123456789012345");
         p.setImporto(100.0);
         p.setDataScadenzaAvviso(OffsetDateTime.now().plusDays(30));
-        p.setCausaleVersamento("01 "
-                + Base64.getEncoder().encodeToString("Pagamento di test".getBytes(StandardCharsets.UTF_8)));
+        p.setCausaleVersamento("Pagamento di test");
         opzione.addPendenza(p);
         return p;
     }
