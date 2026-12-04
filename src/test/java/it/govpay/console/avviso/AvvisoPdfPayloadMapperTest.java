@@ -342,14 +342,25 @@ class AvvisoPdfPayloadMapperTest {
     // --- title ('oggetto del pagamento'): la causale vera, non un'intestazione fissa ---
 
     @Test
-    void titleEhLaCausaleDecodificata() {
+    void titleEhLaCausaleComeSalvata() {
         Versamento v = versamento();
-        v.setCausaleVersamento("01 " + Base64.getEncoder().encodeToString(
-                "Pagamento TARI 2026".getBytes(StandardCharsets.UTF_8)));
+        v.setCausaleVersamento("Pagamento TARI 2026");
 
         PaymentNotice notice = mapper.toPaymentNotice(v, null);
 
         assertThat(notice.getTitle()).isEqualTo("Pagamento TARI 2026");
+    }
+
+    @Test
+    void titleNonDecodificaUnaCausaleCheIniziaPer01() {
+        // Dalla patch 3.10.0 del core (govpay#929) la causale e' in chiaro:
+        // un testo che inizia per "01 " non va piu' interpretato come base64.
+        Versamento v = versamento();
+        v.setCausaleVersamento("01 UGFnYW1lbnRv");
+
+        PaymentNotice notice = mapper.toPaymentNotice(v, null);
+
+        assertThat(notice.getTitle()).isEqualTo("01 UGFnYW1lbnRv");
     }
 
     @Test
