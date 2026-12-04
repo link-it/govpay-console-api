@@ -20,7 +20,6 @@ import it.gov.pagopa.pagopa_api.pa.pafornode.CtReceiptV2;
 import it.gov.pagopa.pagopa_api.pa.pafornode.CtSubject;
 import it.gov.pagopa.pagopa_api.pa.pafornode.CtTransferPA;
 import it.gov.pagopa.pagopa_api.pa.pafornode.CtTransferPAReceiptV2;
-import it.govpay.console.common.CausaleVersamentoDecoder;
 import it.govpay.console.dominio.DominioLogoCodec;
 import it.govpay.console.entity.Dominio;
 import it.govpay.console.entity.Rpt;
@@ -98,8 +97,7 @@ public class RicevutaPdfPayloadMapper {
         Receipt receipt = new Receipt();
         receipt.setCreditorLogo(creditorLogoOf(d));
         receipt.setPagopaLogo(pagopaLogoBase64);
-        receipt.setPaymentSubject(tronca(v != null && v.getCausaleVersamento() != null
-                ? CausaleVersamentoDecoder.decodeSimple(v.getCausaleVersamento()) : null, MAX_OGGETTO));
+        receipt.setPaymentSubject(tronca(v != null ? v.getCausaleVersamento() : null, MAX_OGGETTO));
         receipt.setOrganization(mapOrganization(d));
         receipt.setPayer(dati.payer());
         receipt.setPsp(tronca(pspOf(rpt), MAX_PSP));

@@ -6,7 +6,6 @@ import java.nio.charset.StandardCharsets;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.stereotype.Component;
 
-import it.govpay.console.common.CausaleVersamentoDecoder;
 import it.govpay.console.entity.Rpt;
 import it.govpay.console.entity.Versamento;
 import it.govpay.console.model.Link;
@@ -84,7 +83,7 @@ public class RicevutaMapper {
             return null;
         }
         PendenzaRef ref = new PendenzaRef(v.getApplicazione().getCodApplicazione(), v.getCodVersamentoEnte());
-        ref.setCausaleBreve(CausaleVersamentoDecoder.decodeSimple(v.getCausaleVersamento()));
+        ref.setCausaleBreve(v.getCausaleVersamento());
         return ref;
     }
 
