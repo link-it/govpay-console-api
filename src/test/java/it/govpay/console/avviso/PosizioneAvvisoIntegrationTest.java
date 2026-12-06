@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 
@@ -702,6 +703,48 @@ class PosizioneAvvisoIntegrationTest {
                 StatoPendenza.NON_ESEGUITO, 0));
 
         mvc.perform(post(url("POS-IMU")).accept(MediaType.APPLICATION_PDF).with(httpBasic("solo-tari", PASSWORD)))
+                .andExpect(status().isNotFound());
+    }
+
+    // --- pubblicazione ---
+
+    @Test
+    void returns422SePosizioneNonPubblicata() throws Exception {
+        Pendenza p = opzioneUnica("POS-NONPUBB", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
+        java.time.LocalDate futura = java.time.LocalDate.now().plusDays(3);
+        p.getOpzionePagamento().getPosizioneDebitoria().setDataPubblicazione(futura);
+        em.flush();
+
+        stampa("POS-NONPUBB").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail", org.hamcrest.Matchers.containsString(
+                        "non è ancora pubblicata: la pubblicazione è prevista il "
+                                + futura.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")))));
+        verify(stampeClient, never()).streamPaymentNotice(any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void stampaConsentitaSePosizionePubblicata(int giorniDaOggi) throws Exception {
+        Pendenza p = opzioneUnica("POS-PUBB", "012345678901234567", TipologiaOpzionePagamento.SOLUZIONE_UNICA);
+        p.getOpzionePagamento().getPosizioneDebitoria()
+                .setDataPubblicazione(java.time.LocalDate.now().plusDays(giorniDaOggi));
+        em.flush();
+        stampeRisponde();
+
+        stampa("POS-PUBB").andExpect(status().isOk());
+    }
+
+    @Test
+    void returns404EnonLaDataSeLaPosizioneNonEVisibile() throws Exception {
+        operatoreSoloTari();
+        TipoVersamentoDominio tvdImu = tipoImu();
+        Pendenza p = PendenzaV3Fixtures.pendenza(em, new Dati(app.getId(), domA.getId(),
+                tvdImu.getTipoVersamento().getId(), tvdImu.getId(), null, "POS-IMU-FUT", "012345678901234567",
+                "RSSMRA80A01H501U", 100.0, StatoPendenza.NON_ESEGUITO, 0));
+        p.getOpzionePagamento().getPosizioneDebitoria().setDataPubblicazione(java.time.LocalDate.now().plusDays(3));
+        em.flush();
+
+        mvc.perform(post(url("POS-IMU-FUT")).accept(MediaType.APPLICATION_PDF).with(httpBasic("solo-tari", PASSWORD)))
                 .andExpect(status().isNotFound());
     }
 }

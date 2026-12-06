@@ -272,6 +272,58 @@ class AvvisoIntegrationTest {
         verify(stampeClient).streamPaymentNotice(any(), any());
     }
 
+    private void impostaDataPubblicazione(Pendenza p, java.time.LocalDate data) {
+        p.getOpzionePagamento().getPosizioneDebitoria().setDataPubblicazione(data);
+        em.flush();
+    }
+
+    @Test
+    void pdfRifiutatoSePosizioneNonPubblicata() throws Exception {
+        Pendenza p = newPendenzaConAvviso("PEND-NON-PUBB", "012345678901234567");
+        java.time.LocalDate futura = java.time.LocalDate.now().plusDays(3);
+        impostaDataPubblicazione(p, futura);
+
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-NON-PUBB/avviso")
+                        .accept(MediaType.APPLICATION_PDF)
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail", org.hamcrest.Matchers.containsString(
+                        "non è ancora pubblicata: la pubblicazione è prevista il "
+                                + futura.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")))));
+        verify(stampeClient, never()).streamPaymentNotice(any(), any());
+
+        mvc.perform(get("/pendenze/" + APP_COD + "/PEND-NON-PUBB/avviso").with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.qrcode").isNotEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void pdfConsentitoSePosizionePubblicata(int giorniDaOggi) throws Exception {
+        Pendenza p = newPendenzaConAvviso("PEND-PUBB", "012345678901234567");
+        impostaDataPubblicazione(p, java.time.LocalDate.now().plusDays(giorniDaOggi));
+        doAnswer(writePdf(new byte[]{'%', 'P', 'D', 'F'})).when(stampeClient).streamPaymentNotice(any(), any());
+
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-PUBB/avviso")
+                        .accept(MediaType.APPLICATION_PDF)
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void pdfPendenzaSenzaOpzioneNonTrovata() throws Exception {
+        Pendenza p = newPendenzaConAvviso("PEND-SENZA-OPZ", "012345678901234567");
+        p.setOpzionePagamento(null);
+        em.flush();
+        em.clear();
+
+        mvc.perform(post("/pendenze/" + APP_COD + "/PEND-SENZA-OPZ/avviso")
+                        .accept(MediaType.APPLICATION_PDF)
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isNotFound());
+        verify(stampeClient, never()).streamPaymentNotice(any(), any());
+    }
+
     @Test
     void returns404IfPendenzaDoesNotExist() throws Exception {
         mvc.perform(get("/pendenze/" + APP_COD + "/UNKNOWN/avviso").with(httpBasic(PRINCIPAL, PASSWORD)))
