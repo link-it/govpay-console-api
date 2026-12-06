@@ -1,6 +1,7 @@
 package it.govpay.console;
 
 import java.time.Clock;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TimeZone;
@@ -27,6 +28,7 @@ import it.govpay.common.entity.ConnettoreEntity;
 import it.govpay.common.entity.DominioEntity;
 import it.govpay.common.entity.IntermediarioEntity;
 import it.govpay.common.entity.StazioneEntity;
+import it.govpay.common.utils.DateTimePatterns;
 import it.govpay.pendenze.config.GeneratoreIuvAutoConfiguration;
 
 /**
@@ -142,12 +144,14 @@ public class GovPayConsoleApplication extends SpringBootServletInitializer {
     }
 
     /**
-     * Clock di sistema, iniettato dove serve "now" (es. derivazione `SCADUTA`
-     * nello stato pendenza). Sostituibile nei test per fissare il tempo.
+     * Clock di sistema nel fuso {@value DateTimePatterns#DEFAULT_TIME_ZONE}, iniettato dove serve
+     * "now" (es. derivazione `SCADUTA` nello stato pendenza) e dai servizi di govpay-common-pendenze,
+     * che per questo non registrano un clock proprio. Il giorno corrente non dipende dal fuso
+     * della JVM. Sostituibile nei test per fissare il tempo.
      */
     @Bean
     public Clock clock() {
-        return Clock.systemDefaultZone();
+        return Clock.system(ZoneId.of(DateTimePatterns.DEFAULT_TIME_ZONE));
     }
 
 }

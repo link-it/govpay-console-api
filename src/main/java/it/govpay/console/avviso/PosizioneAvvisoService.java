@@ -54,19 +54,22 @@ public class PosizioneAvvisoService {
     private final StampeClient stampeClient;
     private final CurrentOperatorService currentOperatorService;
     private final ExternalCallMetricsRecorder externalCallMetricsRecorder;
+    private final PubblicazionePosizione pubblicazionePosizione;
 
     public PosizioneAvvisoService(PosizioneGrafo grafo,
                                   AvvisoPdfPayloadMapper pdfPayloadMapper,
                                   IbanPostaleResolver ibanPostaleResolver,
                                   StampeClient stampeClient,
                                   CurrentOperatorService currentOperatorService,
-                                  ExternalCallMetricsRecorder externalCallMetricsRecorder) {
+                                  ExternalCallMetricsRecorder externalCallMetricsRecorder,
+                                  PubblicazionePosizione pubblicazionePosizione) {
         this.grafo = grafo;
         this.pdfPayloadMapper = pdfPayloadMapper;
         this.ibanPostaleResolver = ibanPostaleResolver;
         this.stampeClient = stampeClient;
         this.currentOperatorService = currentOperatorService;
         this.externalCallMetricsRecorder = externalCallMetricsRecorder;
+        this.pubblicazionePosizione = pubblicazionePosizione;
     }
 
     @Transactional(readOnly = true)
@@ -84,6 +87,8 @@ public class PosizioneAvvisoService {
             throw grafo.nonTrovata(idA2A, idPosizioneDebitoria);
         }
 
+        pubblicazionePosizione.verifica(caricato.posizione(),
+                "idA2A: " + idA2A + " | idPosizioneDebitoria: " + idPosizioneDebitoria);
         PdDebitore debitore = debitoreDaStampare(caricato, idDebitore);
         AvvisoPdfPayloadMapper.verificaCausaleTradotta(personalizzazione);
         List<List<Pendenza>> opzioni = opzioniStampabili(caricato, debitore);

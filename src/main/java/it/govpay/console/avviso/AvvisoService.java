@@ -37,6 +37,7 @@ public class AvvisoService {
     private final StampeClient stampeClient;
     private final CurrentOperatorService currentOperatorService;
     private final ExternalCallMetricsRecorder externalCallMetricsRecorder;
+    private final PubblicazionePosizione pubblicazionePosizione;
 
     public AvvisoService(PendenzaLettura lettura,
                          IbanPostaleResolver ibanPostaleResolver,
@@ -44,7 +45,8 @@ public class AvvisoService {
                          AvvisoPdfPayloadMapper pdfPayloadMapper,
                          StampeClient stampeClient,
                          CurrentOperatorService currentOperatorService,
-                         ExternalCallMetricsRecorder externalCallMetricsRecorder) {
+                         ExternalCallMetricsRecorder externalCallMetricsRecorder,
+                         PubblicazionePosizione pubblicazionePosizione) {
         this.lettura = lettura;
         this.ibanPostaleResolver = ibanPostaleResolver;
         this.avvisoMapper = avvisoMapper;
@@ -52,6 +54,7 @@ public class AvvisoService {
         this.currentOperatorService = currentOperatorService;
         this.stampeClient = stampeClient;
         this.externalCallMetricsRecorder = externalCallMetricsRecorder;
+        this.pubblicazionePosizione = pubblicazionePosizione;
     }
 
     /** I dati dell'avviso della pendenza. */
@@ -72,6 +75,7 @@ public class AvvisoService {
         RichiestaPdf.verificaAccept(request);
         PendenzaLettura.Letta letta = leggiAvvisata(idA2A, idPendenza);
         Pendenza pendenza = letta.pendenza();
+        pubblicazionePosizione.verifica(pendenza, idA2A);
         Dominio dominio = letta.contesto().dominio();
         AvvisoPdfPayloadMapper.verificaCausaleTradotta(personalizzazione);
 
