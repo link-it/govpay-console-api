@@ -1,5 +1,13 @@
 2026-12-07  Giuliano Pintori <pintori@link.it>
 
+	* [Ricevute] #165 Ricevuta PDF: i loghi dell'ente e di pagoPA arrivano a
+	govpay-stampe come solo base64 dell'immagine. Il data URI
+	(data:image/...;base64,...) veniva rifiutato con 400 ("Illegal base64
+	character 3a") perche' govpay-stampe tratta creditor_logo e pagopa_logo
+	come campi binari, e la console rispondeva 502. Il prefisso data URI
+	del logo pagoPA configurato (govpay.stampe.logo.pagopa) viene tolto
+	prima dell'invio.
+
 	* [Dipendenze] govpay-common 2.0.5 (era 2.0.4): parent govpay-bom 2.0.6, nessuna
 	modifica di codice.
 

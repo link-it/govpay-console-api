@@ -154,7 +154,7 @@ I driver JDBC non sono inclusi nel jar: vedi [Esecuzione](#esecuzione).
 | `app.stampe.base-url` | `STAMPE_BASE_URL` | - | URL di [govpay-stampe-api](https://github.com/link-it/govpay-stampe-api). Se vuota, la stampa di avvisi e ricevute risponde `503` |
 | `app.stampe.connect-timeout-ms` | `STAMPE_CONNECT_TIMEOUT_MS` | `5000` | Timeout di connessione verso govpay-stampe, in ms |
 | `app.stampe.read-timeout-ms` | `STAMPE_READ_TIMEOUT_MS` | `30000` | Timeout di lettura verso govpay-stampe, in ms |
-| `govpay.stampe.logo.pagopa` | - | logo pagoPA in base64 | Logo pagoPA inserito nelle ricevute PDF (data URI `data:image/png;base64,...`) |
+| `govpay.stampe.logo.pagopa` | - | logo pagoPA in base64 | Logo pagoPA inserito nelle ricevute PDF: base64 dell'immagine; un eventuale prefisso data URI (`data:image/png;base64,`) viene tolto prima dell'invio a govpay-stampe |
 | `app.dominio.logo.max-size-bytes` | `DOMINIO_LOGO_MAX_SIZE_BYTES` | `262144` | Dimensione massima del logo di un dominio (`PUT /domini/{id}/logo`); oltre risponde `413` |
 | `app.dominio.logo.cache-max-age-seconds` | `DOMINIO_LOGO_CACHE_MAX_AGE_SECONDS` | `86400` | `max-age` dell'header `Cache-Control` sul logo |
 | `govpay.tracciati.max-file-size-mb` | - | `50` | Dimensione massima di un tracciato di pendenze (`POST /pendenze/tracciati`), in MB; oltre risponde `413` |

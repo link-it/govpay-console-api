@@ -86,7 +86,7 @@ public class RicevutaPdfPayloadMapper {
     public RicevutaPdfPayloadMapper(UnitaOperativaRepository unitaOperativaRepository,
             @Value("${govpay.stampe.logo.pagopa:}") String pagopaLogoBase64) {
         this.unitaOperativaRepository = unitaOperativaRepository;
-        this.pagopaLogoBase64 = pagopaLogoBase64;
+        this.pagopaLogoBase64 = DominioLogoCodec.soloBase64(pagopaLogoBase64);
     }
 
     public Receipt toReceipt(Rpt rpt) {
@@ -115,7 +115,7 @@ public class RicevutaPdfPayloadMapper {
 
     private static String creditorLogoOf(Dominio d) {
         if (d != null && d.getLogo() != null && d.getLogo().length > 0) {
-            return DominioLogoCodec.toDataUri(d.getLogo());
+            return DominioLogoCodec.toBase64(d.getLogo());
         }
         return "";
     }
