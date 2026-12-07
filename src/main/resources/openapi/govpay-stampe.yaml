@@ -510,12 +510,16 @@ components:
       properties:
         creditor_logo:
           type: string
-          description: Creditor logo in base64 format
-          example: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+          description: >-
+            Logo dell'ente creditore: byte dell'immagine (PNG, JPEG, GIF, SVG, BMP o TIFF) codificati in base64,
+            senza prefisso data URI (govpay-stampe lo tratta come campo binario).
+          example: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
         pagopa_logo:
           type: string
-          description: pagoPA logo in base64 format
-          example: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+          description: >-
+            Logo di pagoPA: byte dell'immagine codificati in base64, senza prefisso data URI
+            (govpay-stampe lo tratta come campo binario).
+          example: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
         payment_subject:
           type: string
           maxLength: 140

@@ -1,5 +1,13 @@
 2026-12-09  Giuliano Pintori <pintori@link.it>
 
+	* [Ricevute] #165 Ricevuta PDF: i loghi dell'ente e di pagoPA arrivano a
+	govpay-stampe come solo base64 dell'immagine. Il data URI
+	(data:image/...;base64,...) veniva rifiutato con 400 ("Illegal base64
+	character 3a") perche' govpay-stampe tratta creditor_logo e pagopa_logo
+	come campi binari, e la console rispondeva 502. Il prefisso data URI
+	del logo pagoPA configurato (govpay.stampe.logo.pagopa) viene tolto
+	prima dell'invio. Riporto da 3.10.x (PR #166).
+
 	* [Pendenze] #161 La causale del versamento si legge in chiaro, senza
 	decodifica: con govpay#929 la patch 3.10.0 del core converte la colonna
 	causale_versamento da "01 " + base64 a testo semplice.
