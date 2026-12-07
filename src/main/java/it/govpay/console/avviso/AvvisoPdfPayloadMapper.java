@@ -10,7 +10,6 @@ import org.springframework.util.StringUtils;
 
 import tools.jackson.databind.ObjectMapper;
 
-import it.govpay.console.common.CausaleVersamentoDecoder;
 import it.govpay.console.dominio.DominioLogoCodec;
 import it.govpay.console.entity.Dominio;
 import it.govpay.console.entity.IbanAccredito;
@@ -108,7 +107,7 @@ public class AvvisoPdfPayloadMapper {
     }
 
     private static String causaleDi(Versamento v) {
-        return CausaleVersamentoDecoder.decodeSimple(v.getCausaleVersamento());
+        return v.getCausaleVersamento();
     }
 
     /**
