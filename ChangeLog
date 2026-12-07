@@ -5,6 +5,15 @@
 	database NVD), override di MySQL Connector/J rimosso perche' Spring Boot
 	4.1.3 gestisce gia' la stessa 26.10.0.
 
+2026-12-04  Giuliano Pintori <pintori@link.it>
+
+	* [Pendenze] #161 La causale del versamento si legge in chiaro, senza
+	decodifica: con govpay#929 la patch 3.10.0 del core converte la colonna
+	versamenti.causale_versamento da "01 " + base64 a testo semplice.
+	Eliminato CausaleVersamentoDecoder; dettaglio pendenza, avvisi e
+	ricevute mostrano la causale come salvata nel database. Da rilasciare
+	insieme al core 3.10.0: non va usata su un database non convertito.
+
 2026-12-01  Giuliano Pintori <pintori@link.it>
 
 	* [Dipendenze] govpay-common 2.0.4 (rilascio stabile al posto di
