@@ -49,18 +49,21 @@ class DominioLogoCodecTest {
     }
 
     @Test
-    void toDataUriReusesStoredBase64AndDetectsContentType() throws IOException {
+    void toBase64RestituisceIlSoloBase64DellImmagine() throws IOException {
+        // issue #165: govpay-stampe vuole i byte dell'immagine, non un data-URI
         byte[] png = image("png");
-        byte[] stored = DominioLogoCodec.encode(png);
 
-        assertThat(DominioLogoCodec.toDataUri(stored))
-                .isEqualTo("data:image/png;base64," + Base64.getEncoder().encodeToString(png));
+        assertThat(DominioLogoCodec.toBase64(DominioLogoCodec.encode(png)))
+                .isEqualTo(Base64.getEncoder().encodeToString(png));
+        String dataUri = "data:image/png;base64," + Base64.getEncoder().encodeToString(png);
+        assertThat(DominioLogoCodec.toBase64(dataUri.getBytes(StandardCharsets.UTF_8)))
+                .isEqualTo(Base64.getEncoder().encodeToString(png));
     }
 
     @Test
-    void toDataUriEmptyForNoLogo() {
-        assertThat(DominioLogoCodec.toDataUri(null)).isEmpty();
-        assertThat(DominioLogoCodec.toDataUri(new byte[0])).isEmpty();
+    void toBase64EmptyForNoLogo() {
+        assertThat(DominioLogoCodec.toBase64(null)).isEmpty();
+        assertThat(DominioLogoCodec.toBase64(new byte[0])).isEmpty();
     }
 
     // --- Loghi gia' in archivio (issue #124) ---
@@ -110,12 +113,19 @@ class DominioLogoCodecTest {
     }
 
     @Test
-    void toDataUriSvgEVuotoPerLogoNonLeggibile() {
+    void toBase64SvgEVuotoPerLogoNonLeggibile() {
         byte[] stored = DominioLogoCodec.encode(SVG.getBytes(StandardCharsets.UTF_8));
 
-        assertThat(DominioLogoCodec.toDataUri(stored))
-                .isEqualTo("data:image/svg+xml;base64," + new String(stored, StandardCharsets.UTF_8));
-        assertThat(DominioLogoCodec.toDataUri("/domini/12345678901/logo".getBytes(StandardCharsets.UTF_8))).isEmpty();
+        assertThat(DominioLogoCodec.toBase64(stored)).isEqualTo(new String(stored, StandardCharsets.UTF_8));
+        assertThat(DominioLogoCodec.toBase64("/domini/12345678901/logo".getBytes(StandardCharsets.UTF_8))).isEmpty();
+    }
+
+    @Test
+    void soloBase64TogliIlPrefissoDataUri() {
+        assertThat(DominioLogoCodec.soloBase64("data:image/png;base64,iVBORw0KGgo=")).isEqualTo("iVBORw0KGgo=");
+        assertThat(DominioLogoCodec.soloBase64(" iVBORw0KGgo= ")).isEqualTo("iVBORw0KGgo=");
+        assertThat(DominioLogoCodec.soloBase64("")).isEmpty();
+        assertThat(DominioLogoCodec.soloBase64(null)).isNull();
     }
 
     @Test
