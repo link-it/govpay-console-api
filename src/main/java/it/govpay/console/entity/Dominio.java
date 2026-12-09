@@ -77,8 +77,8 @@ public class Dominio {
      * gestita in {@code DominioLogoCodec}. Il content-type non e' persistito:
      * viene ricavato dai magic bytes dell'immagine decodificata a ogni lettura.
      * Esposto via endpoint binario {@code /domini/{id}/logo}; per il PDF della
-     * ricevuta (campo {@code creditor_logo} del payload {@code govpay-stampe})
-     * viene codificato in data-URI base64.
+     * ricevuta (campo binario {@code creditor_logo} del payload
+     * {@code govpay-stampe}) viene inviato il solo Base64 dell'immagine.
      */
     @Column(name = "logo", columnDefinition = "BYTEA")
     private byte[] logo;
