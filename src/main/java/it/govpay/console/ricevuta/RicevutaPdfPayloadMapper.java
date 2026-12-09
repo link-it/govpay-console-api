@@ -20,7 +20,6 @@ import it.gov.pagopa.pagopa_api.pa.pafornode.CtReceiptV2;
 import it.gov.pagopa.pagopa_api.pa.pafornode.CtSubject;
 import it.gov.pagopa.pagopa_api.pa.pafornode.CtTransferPA;
 import it.gov.pagopa.pagopa_api.pa.pafornode.CtTransferPAReceiptV2;
-import it.govpay.console.common.CausaleVersamentoDecoder;
 import it.govpay.console.dominio.DominioLogoCodec;
 import it.govpay.console.entity.Dominio;
 import it.govpay.pendenze.entity.Rpt;
@@ -101,7 +100,7 @@ public class RicevutaPdfPayloadMapper {
         Receipt receipt = new Receipt();
         receipt.setCreditorLogo(creditorLogoOf(d));
         receipt.setPagopaLogo(pagopaLogoBase64);
-        receipt.setPaymentSubject(tronca(p != null ? causaleDi(p) : oggettoDaRt(dati), MAX_OGGETTO));
+        receipt.setPaymentSubject(tronca(p != null ? p.getCausaleVersamento() : oggettoDaRt(dati), MAX_OGGETTO));
         receipt.setOrganization(mapOrganization(d));
         receipt.setPayer(dati.payer());
         receipt.setPsp(tronca(pspOf(rpt), MAX_PSP));
@@ -115,11 +114,6 @@ public class RicevutaPdfPayloadMapper {
         receipt.setObjectVersion(mapVersione(rpt.getVersione()));
         receipt.setItems(dati.items());
         return receipt;
-    }
-
-    private static String causaleDi(Pendenza p) {
-        return p.getCausaleVersamento() != null
-                ? CausaleVersamentoDecoder.decodeSimple(p.getCausaleVersamento()) : null;
     }
 
     /** L'oggetto del pagamento e' obbligatorio per la stampa: senza descrizione nella RT vale {@code N/D}. */

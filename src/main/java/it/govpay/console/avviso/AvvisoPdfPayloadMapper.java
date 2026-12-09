@@ -9,7 +9,6 @@ import java.time.ZoneId;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
-import it.govpay.console.common.CausaleVersamentoDecoder;
 import it.govpay.console.dominio.DominioLogoCodec;
 import it.govpay.console.entity.Dominio;
 import it.govpay.console.entity.IbanAccredito;

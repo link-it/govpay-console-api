@@ -9,7 +9,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
-import it.govpay.console.common.CausaleVersamentoDecoder;
 import it.govpay.console.entity.Dominio;
 import it.govpay.console.entity.TipoVersamento;
 import it.govpay.console.entity.UnitaOperativa;
@@ -73,7 +72,7 @@ public class PendenzaMapper {
                 mapOpzione(opzione, p.getNumeroRata()),
                 mapPosizione(idA2A, contesto.dominio(), posizione),
                 p.getImporto(),
-                CausaleVersamentoDecoder.decodeSimple(p.getCausaleVersamento()),
+                p.getCausaleVersamento(),
                 p.getDataCreazione(),
                 p.getDataUltimoAggiornamento())
                 .direzione(p.getDirezione())
@@ -179,7 +178,7 @@ public class PendenzaMapper {
                 .tipoPendenza(mapTipoPendenza(contesto.tipoVersamento()))
                 .unitaOperativa(mapUnitaOperativa(contesto.unitaOperativa()))
                 .importo(p.getImporto())
-                .causale(CausaleVersamentoDecoder.decodeSimple(p.getCausaleVersamento()))
+                .causale(p.getCausaleVersamento())
                 .numeroAvviso(p.getNumeroAvviso())
                 .iuvAvviso(p.getIuv())
                 .dataScadenza(p.getDataScadenzaAvviso())
