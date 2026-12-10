@@ -154,7 +154,8 @@ I driver JDBC non sono inclusi nel jar: vedi [Esecuzione](#esecuzione).
 | `app.stampe.base-url` | `STAMPE_BASE_URL` | - | URL di [govpay-stampe-api](https://github.com/link-it/govpay-stampe-api). Se vuota, la stampa di avvisi e ricevute risponde `503` |
 | `app.stampe.connect-timeout-ms` | `STAMPE_CONNECT_TIMEOUT_MS` | `5000` | Timeout di connessione verso govpay-stampe, in ms |
 | `app.stampe.read-timeout-ms` | `STAMPE_READ_TIMEOUT_MS` | `30000` | Timeout di lettura verso govpay-stampe, in ms |
-| `govpay.stampe.logo.pagopa` | - | logo pagoPA in base64 | Logo pagoPA inserito nelle ricevute PDF: base64 dell'immagine; un eventuale prefisso data URI (`data:image/png;base64,`) viene tolto prima dell'invio a govpay-stampe |
+| `govpay.stampe.pay-on-website` | `STAMPE_PAY_ON_WEBSITE` | `false` | L'avviso si può pagare anche dal sito dell'ente: la stampa riporta "oppure sul sito di <ente>, ..." (`creditor.pay_on_website`). Da attivare quando è in esercizio il portale di pagamento dell'ente |
+| `govpay.stampe.logo.pagopa` | - | logo pagoPA in base64 | Logo pagoPA inserito nelle ricevute PDF: base64 dell'immagine, anche con il prefisso data URI (`data:image/png;base64,`) |
 | `app.dominio.logo.max-size-bytes` | `DOMINIO_LOGO_MAX_SIZE_BYTES` | `262144` | Dimensione massima del logo di un dominio (`PUT /domini/{id}/logo`); oltre risponde `413` |
 | `app.dominio.logo.cache-max-age-seconds` | `DOMINIO_LOGO_CACHE_MAX_AGE_SECONDS` | `86400` | `max-age` dell'header `Cache-Control` sul logo |
 | `govpay.tracciati.max-file-size-mb` | - | `50` | Dimensione massima di un tracciato di pendenze (`POST /pendenze/tracciati`), in MB; oltre risponde `413` |
@@ -383,6 +384,7 @@ Variabili d'ambiente dell'immagine, oltre alle proprietà Spring Boot in forma d
 | `GOVPAY_API_STAMPE_URL` | no | - | URL di govpay-stampe-api (diventa `STAMPE_BASE_URL`); senza, le stampe rispondono `503` |
 | `GOVPAY_API_STAMPE_CONNECT_TIMEOUT_MS` | no | `5000` | Timeout di connessione verso govpay-stampe (diventa `STAMPE_CONNECT_TIMEOUT_MS`) |
 | `GOVPAY_API_STAMPE_READ_TIMEOUT_MS` | no | `30000` | Timeout di lettura verso govpay-stampe (diventa `STAMPE_READ_TIMEOUT_MS`) |
+| `GOVPAY_API_STAMPE_PAY_ON_WEBSITE` | no | `false` | `true` se l'avviso si può pagare dal portale dell'ente (diventa `STAMPE_PAY_ON_WEBSITE`) |
 | `GOVPAY_CONSOLE_API_CLUSTER_ID` | no | `console-api` | Identificativo del nodo negli eventi GDE (diventa `CLUSTER_ID`) |
 | `CONSOLE_TIME_ZONE` | no | `Europe/Rome` | Fuso orario delle date nelle risposte JSON |
 | `SERVER_PORT` | no | `8080` | Porta HTTP delle API |

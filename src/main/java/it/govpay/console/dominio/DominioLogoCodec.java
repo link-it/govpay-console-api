@@ -90,27 +90,14 @@ public final class DominioLogoCodec {
     }
 
     /**
-     * Base64 dei byte dell'immagine, senza prefisso data-URI, per i loghi del
-     * payload delle stampe: govpay-stampe li riceve come campi binari e
-     * riconosce da solo il tipo dell'immagine, SVG compreso (issue #165).
-     * Restituisce {@code ""} se il logo in archivio non e' utilizzabile (vedi
-     * {@link #leggi}): la stampa usa il logo di default.
+     * Byte dell'immagine per i loghi del payload delle stampe: govpay-stampe li
+     * riceve come campi binari (base64 in JSON) e riconosce da solo il tipo
+     * dell'immagine, SVG compreso (issue #165). Accetta anche un valore con
+     * prefisso data-URI. Restituisce un array vuoto se il logo non e'
+     * utilizzabile (vedi {@link #leggi}): la stampa usa il logo di default.
      */
-    public static String toBase64(byte[] stored) {
-        return leggi(stored)
-                .map(logo -> Base64.getEncoder().encodeToString(logo.immagine()))
-                .orElse("");
-    }
-
-    /**
-     * Toglie l'eventuale prefisso data-URI ({@code data:...;base64,}) da un
-     * logo configurato come testo, lasciando il solo Base64 dell'immagine.
-     */
-    public static String soloBase64(String valore) {
-        if (valore == null) {
-            return null;
-        }
-        return base64Of(valore.getBytes(StandardCharsets.UTF_8));
+    public static byte[] immagine(byte[] stored) {
+        return leggi(stored).map(LogoArchiviato::immagine).orElse(new byte[0]);
     }
 
     private static String base64Of(byte[] stored) {

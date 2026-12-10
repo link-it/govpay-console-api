@@ -1,6 +1,7 @@
 package it.govpay.console.ricevuta;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -81,12 +82,14 @@ public class RicevutaPdfPayloadMapper {
     private static final int MAX_IDENTIFICATIVO = 35;
 
     private final UnitaOperativaRepository unitaOperativaRepository;
-    private final String pagopaLogoBase64;
+    /** Byte dell'immagine del logo pagoPA configurato, vuoto se assente o non leggibile. */
+    private final byte[] pagopaLogo;
 
     public RicevutaPdfPayloadMapper(UnitaOperativaRepository unitaOperativaRepository,
             @Value("${govpay.stampe.logo.pagopa:}") String pagopaLogoBase64) {
         this.unitaOperativaRepository = unitaOperativaRepository;
-        this.pagopaLogoBase64 = DominioLogoCodec.soloBase64(pagopaLogoBase64);
+        this.pagopaLogo = DominioLogoCodec.immagine(
+                pagopaLogoBase64 != null ? pagopaLogoBase64.getBytes(StandardCharsets.UTF_8) : null);
     }
 
     public Receipt toReceipt(Rpt rpt) {
@@ -96,7 +99,7 @@ public class RicevutaPdfPayloadMapper {
 
         Receipt receipt = new Receipt();
         receipt.setCreditorLogo(creditorLogoOf(d));
-        receipt.setPagopaLogo(pagopaLogoBase64);
+        receipt.setPagopaLogo(pagopaLogo);
         receipt.setPaymentSubject(tronca(v != null ? v.getCausaleVersamento() : null, MAX_OGGETTO));
         receipt.setOrganization(mapOrganization(d));
         receipt.setPayer(dati.payer());
@@ -113,11 +116,8 @@ public class RicevutaPdfPayloadMapper {
         return receipt;
     }
 
-    private static String creditorLogoOf(Dominio d) {
-        if (d != null && d.getLogo() != null && d.getLogo().length > 0) {
-            return DominioLogoCodec.toBase64(d.getLogo());
-        }
-        return "";
+    private static byte[] creditorLogoOf(Dominio d) {
+        return DominioLogoCodec.immagine(d != null ? d.getLogo() : null);
     }
 
     private ReceiptOrganization mapOrganization(Dominio d) {

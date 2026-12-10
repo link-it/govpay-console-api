@@ -5,6 +5,7 @@ import java.time.ZoneId;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -71,8 +72,17 @@ public class AvvisoPdfPayloadMapper {
 
     private final ObjectMapper objectMapper;
 
-    public AvvisoPdfPayloadMapper(ObjectMapper objectMapper) {
+    /**
+     * L'avviso si puo' pagare anche dal sito dell'ente (issue #169): la stampa riporta
+     * "oppure sul sito di &lt;ente&gt;, ...". In 3.10 non c'e' la colonna
+     * {@code domini.pagamento_sito}, il valore e' unico per l'installazione come in portal-api.
+     */
+    private final boolean payOnWebsite;
+
+    public AvvisoPdfPayloadMapper(ObjectMapper objectMapper,
+            @Value("${govpay.stampe.pay-on-website:false}") boolean payOnWebsite) {
         this.objectMapper = objectMapper;
+        this.payOnWebsite = payOnWebsite;
     }
 
     public PaymentNotice toPaymentNotice(Versamento v, LinguaSecondaria linguaSecondaria) {
@@ -267,8 +277,9 @@ public class AvvisoPdfPayloadMapper {
         return sl;
     }
 
-    private static Creditor mapCreditor(Dominio dominio) {
+    private Creditor mapCreditor(Dominio dominio) {
         Creditor c = new Creditor();
+        c.setPayOnWebsite(payOnWebsite);
         if (dominio != null) {
             c.setFiscalCode(dominio.getCodDominio());
             c.setBusinessName(troncaObbligatorio(dominio.getRagioneSociale(), MAX_BUSINESS_NAME));

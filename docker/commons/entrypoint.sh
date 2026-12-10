@@ -129,6 +129,7 @@ fi
 
 [ -n "${GOVPAY_API_STAMPE_CONNECT_TIMEOUT_MS}" ] && export STAMPE_CONNECT_TIMEOUT_MS="${GOVPAY_API_STAMPE_CONNECT_TIMEOUT_MS}"
 [ -n "${GOVPAY_API_STAMPE_READ_TIMEOUT_MS}" ] && export STAMPE_READ_TIMEOUT_MS="${GOVPAY_API_STAMPE_READ_TIMEOUT_MS}"
+[ -n "${GOVPAY_API_STAMPE_PAY_ON_WEBSITE}" ] && export STAMPE_PAY_ON_WEBSITE="${GOVPAY_API_STAMPE_PAY_ON_WEBSITE}"
 
 ##############################################################################
 # Identità nodo (GDE / cluster)
