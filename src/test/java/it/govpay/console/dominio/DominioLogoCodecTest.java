@@ -49,18 +49,19 @@ class DominioLogoCodecTest {
     }
 
     @Test
-    void toDataUriReusesStoredBase64AndDetectsContentType() throws IOException {
+    void immagineRestituisceIByteDellImmagine() throws IOException {
+        // issue #165: govpay-stampe vuole i byte dell'immagine, non un data-URI
         byte[] png = image("png");
-        byte[] stored = DominioLogoCodec.encode(png);
 
-        assertThat(DominioLogoCodec.toDataUri(stored))
-                .isEqualTo("data:image/png;base64," + Base64.getEncoder().encodeToString(png));
+        assertThat(DominioLogoCodec.immagine(DominioLogoCodec.encode(png))).isEqualTo(png);
+        String dataUri = "data:image/png;base64," + Base64.getEncoder().encodeToString(png);
+        assertThat(DominioLogoCodec.immagine(dataUri.getBytes(StandardCharsets.UTF_8))).isEqualTo(png);
     }
 
     @Test
-    void toDataUriEmptyForNoLogo() {
-        assertThat(DominioLogoCodec.toDataUri(null)).isEmpty();
-        assertThat(DominioLogoCodec.toDataUri(new byte[0])).isEmpty();
+    void immagineVuotaSenzaLogo() {
+        assertThat(DominioLogoCodec.immagine(null)).isEmpty();
+        assertThat(DominioLogoCodec.immagine(new byte[0])).isEmpty();
     }
 
     // --- Loghi gia' in archivio (issue #124) ---
@@ -110,12 +111,11 @@ class DominioLogoCodecTest {
     }
 
     @Test
-    void toDataUriSvgEVuotoPerLogoNonLeggibile() {
-        byte[] stored = DominioLogoCodec.encode(SVG.getBytes(StandardCharsets.UTF_8));
+    void immagineSvgEVuotaPerLogoNonLeggibile() {
+        byte[] svg = SVG.getBytes(StandardCharsets.UTF_8);
 
-        assertThat(DominioLogoCodec.toDataUri(stored))
-                .isEqualTo("data:image/svg+xml;base64," + new String(stored, StandardCharsets.UTF_8));
-        assertThat(DominioLogoCodec.toDataUri("/domini/12345678901/logo".getBytes(StandardCharsets.UTF_8))).isEmpty();
+        assertThat(DominioLogoCodec.immagine(DominioLogoCodec.encode(svg))).isEqualTo(svg);
+        assertThat(DominioLogoCodec.immagine("/domini/12345678901/logo".getBytes(StandardCharsets.UTF_8))).isEmpty();
     }
 
     @Test

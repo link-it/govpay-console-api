@@ -104,14 +104,26 @@ class RicevutaPdfPayloadMapperTest {
     }
 
     @Test
-    void logoSvgInArchivioInviatoComeDataUriSvg() throws JAXBException {
-        // issue #124: un SVG caricato dalla console legacy non va dichiarato image/png
+    void logoSvgInArchivioInviatoComeBase64DellImmagine() throws JAXBException {
+        // issue #124: un SVG caricato dalla console legacy arriva a govpay-stampe, che ne riconosce il tipo;
+        // issue #165: i byte dell'immagine (base64 in JSON), un data-URI viene rifiutato ("Illegal base64 character 3a")
         Rpt rpt = rptSanp230(true);
         String svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"/>";
         String base64 = java.util.Base64.getEncoder().encodeToString(svg.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         rpt.getVersamento().getDominio().setLogo(base64.getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
-        assertThat(mapper.toReceipt(rpt).getCreditorLogo()).isEqualTo("data:image/svg+xml;base64," + base64);
+        assertThat(mapper.toReceipt(rpt).getCreditorLogo())
+                .isEqualTo(svg.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void logoPagopaConfiguratoComeDataUriInviatoComeBase64() throws JAXBException {
+        // issue #165: il valore predefinito di govpay.stampe.logo.pagopa e' un data-URI
+        RicevutaPdfPayloadMapper conLogo = new RicevutaPdfPayloadMapper(unitaOperativaRepository,
+                "data:image/png;base64,iVBORw0KGgo=");
+
+        assertThat(conLogo.toReceipt(rptSanp230(true)).getPagopaLogo())
+                .isEqualTo(java.util.Base64.getDecoder().decode("iVBORw0KGgo="));
     }
 
     @Test

@@ -1,3 +1,28 @@
+2026-12-11  Giuliano Pintori <pintori@link.it>
+
+	* [Release] Avanzata la versione del progetto da 1.0.0-SNAPSHOT a 1.0.0.
+	File aggiornati: pom.xml, ChangeLog, RELEASE_NOTES.md (nuovo).
+
+	* [Avvisi] #171 Data "entro il" dell'avviso PDF con la precedenza del
+	core (govpay#898) e di portal-api: proprieta.nascondiDataScadenzaAvviso
+	a true toglie la data (anche con bollettino e bilingue), poi
+	proprieta.dataScandenzaAvviso, dataValidita, dataScadenza e, se
+	configurata, data di creazione piu' govpay.stampe.giorni-validita-pendenza
+	(come it.govpay.modello3.sanp24.giorniValiditaDaAssegnarePendenzaSenzaDataValidita
+	del core, default vuota). Prima l'avviso riportava sempre dataScadenza.
+	Le date sono nel fuso Europe/Rome.
+
+2026-12-10  Giuliano Pintori <pintori@link.it>
+
+	* [Avvisi] #169 Avviso PDF: creditor.pay_on_website da configurazione
+	(govpay.stampe.pay-on-website, variabile GOVPAY_API_STAMPE_PAY_ON_WEBSITE,
+	default false), come in portal-api: se attiva la stampa riporta "oppure
+	sul sito di <ente>, ...". In 3.10 non c'e' la colonna
+	domini.pagamento_sito, il valore vale per tutti i domini.
+	Copia di govpay-stampe.yaml allineata a govpay-stampe-api 3.10.x: i loghi
+	della ricevuta (creditor_logo, pagopa_logo) diventano campi binari e la
+	console li invia come byte dell'immagine.
+
 2026-12-09  Giuliano Pintori <pintori@link.it>
 
 	* [Build] Correzione: le release usano il token automatico del workflow
@@ -6,6 +31,14 @@
 	code 4) e il push dell'immagine Docker veniva saltato.
 
 2026-12-07  Giuliano Pintori <pintori@link.it>
+
+	* [Ricevute] #165 Ricevuta PDF: i loghi dell'ente e di pagoPA arrivano a
+	govpay-stampe come solo base64 dell'immagine. Il data URI
+	(data:image/...;base64,...) veniva rifiutato con 400 ("Illegal base64
+	character 3a") perche' govpay-stampe tratta creditor_logo e pagopa_logo
+	come campi binari, e la console rispondeva 502. Il prefisso data URI
+	del logo pagoPA configurato (govpay.stampe.logo.pagopa) viene tolto
+	prima dell'invio.
 
 	* [Dipendenze] govpay-common 2.0.5 (era 2.0.4): parent govpay-bom 2.0.6, nessuna
 	modifica di codice.

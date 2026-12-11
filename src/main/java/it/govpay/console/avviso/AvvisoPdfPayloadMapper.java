@@ -1,14 +1,20 @@
 package it.govpay.console.avviso;
 
+import java.time.DateTimeException;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import tools.jackson.databind.ObjectMapper;
+
+import it.govpay.common.utils.DateTimePatterns;
 
 import it.govpay.console.dominio.DominioLogoCodec;
 import it.govpay.console.entity.Dominio;
@@ -38,10 +44,11 @@ import it.govpay.stampe.client.model.PaymentNotice;
  * <ul>
  *   <li><b>Default lingua da {@code proprieta} JSON</b>: (per ora)
  *       applichiamo solo l'override esplicito utente.</li>
- *   <li><b>Altri campi di {@code proprieta}</b> (descrizioneImporto, lineaTestoRicevuta1/2,
- *       dataScandenzaAvviso): non letti — solo {@code informativaImportoAvviso},
- *       {@code linguaSecondariaCausale} e {@code linguaSecondariaInformativaImportoAvviso}
- *       (vedi {@link #proprietaDi}).</li>
+ *   <li><b>Altri campi di {@code proprieta}</b> (descrizioneImporto, lineaTestoRicevuta1/2):
+ *       non letti — solo {@code informativaImportoAvviso}, {@code linguaSecondariaCausale},
+ *       {@code linguaSecondariaInformativaImportoAvviso} e, per la data dell'avviso,
+ *       {@code nascondiDataScadenzaAvviso} e {@code dataScandenzaAvviso}
+ *       (vedi {@link #proprietaDi} e {@link #dataScadenzaAvviso}).</li>
  * </ul>
  *
  * <p><b>Non in scope</b>: endpoint
@@ -52,6 +59,9 @@ import it.govpay.stampe.client.model.PaymentNotice;
 public class AvvisoPdfPayloadMapper {
 
     private static final Logger log = LoggerFactory.getLogger(AvvisoPdfPayloadMapper.class);
+
+    /** Fuso delle date sul database. */
+    private static final ZoneId FUSO_DATE = ZoneId.of(DateTimePatterns.DEFAULT_TIME_ZONE);
 
     /** Limiti del contratto {@code govpay-stampe.yaml} sullo schema {@code Iban}. */
     private static final int MAX_OWNER_BUSINESS_NAME = 50;
@@ -71,8 +81,32 @@ public class AvvisoPdfPayloadMapper {
 
     private final ObjectMapper objectMapper;
 
-    public AvvisoPdfPayloadMapper(ObjectMapper objectMapper) {
+    /**
+     * L'avviso si puo' pagare anche dal sito dell'ente (issue #169): la stampa riporta
+     * "oppure sul sito di &lt;ente&gt;, ...". In 3.10 non c'e' la colonna
+     * {@code domini.pagamento_sito}, il valore e' unico per l'installazione come in portal-api.
+     */
+    private final boolean payOnWebsite;
+
+    /**
+     * Giorni dalla creazione della pendenza da usare come data dell'avviso quando la pendenza non
+     * ha altre date (punto 5 di {@link #dataScadenzaAvviso}). Corrisponde alla proprieta' del core
+     * {@code it.govpay.modello3.sanp24.giorniValiditaDaAssegnarePendenzaSenzaDataValidita}:
+     * {@code null}, il default, se non configurata o non valida.
+     */
+    private final Integer giorniValiditaPendenza;
+
+    public AvvisoPdfPayloadMapper(ObjectMapper objectMapper,
+            @Value("${govpay.stampe.pay-on-website:false}") boolean payOnWebsite,
+            @Value("${govpay.stampe.giorni-validita-pendenza:}") Integer giorniValiditaPendenza) {
         this.objectMapper = objectMapper;
+        this.payOnWebsite = payOnWebsite;
+        if (giorniValiditaPendenza != null && giorniValiditaPendenza < 1) {
+            log.warn("govpay.stampe.giorni-validita-pendenza non valida [{}]: ignorata.", giorniValiditaPendenza);
+            this.giorniValiditaPendenza = null;
+        } else {
+            this.giorniValiditaPendenza = giorniValiditaPendenza;
+        }
     }
 
     public PaymentNotice toPaymentNotice(Versamento v, LinguaSecondaria linguaSecondaria) {
@@ -89,7 +123,7 @@ public class AvvisoPdfPayloadMapper {
         notice.setTitle(causaleDi(v));
         notice.setPostal(postale != null);
         notice.setFirstLogo(firstLogoOf(v.getDominio()));
-        notice.setFull(mapFullAmount(v, postale));
+        notice.setFull(mapFullAmount(v, postale, dataScadenzaAvviso(v, proprieta)));
         notice.setInformativaImporto(proprieta != null ? proprieta.getInformativaImportoAvviso() : null);
         Languages secondaria = toClientLanguage(linguaSecondaria);
         if (secondaria != null) {
@@ -267,8 +301,9 @@ public class AvvisoPdfPayloadMapper {
         return sl;
     }
 
-    private static Creditor mapCreditor(Dominio dominio) {
+    private Creditor mapCreditor(Dominio dominio) {
         Creditor c = new Creditor();
+        c.setPayOnWebsite(payOnWebsite);
         if (dominio != null) {
             c.setFiscalCode(dominio.getCodDominio());
             c.setBusinessName(troncaObbligatorio(dominio.getRagioneSociale(), MAX_BUSINESS_NAME));
@@ -314,7 +349,7 @@ public class AvvisoPdfPayloadMapper {
         return d;
     }
 
-    private static Amount mapFullAmount(Versamento v, IbanAccredito postale) {
+    private static Amount mapFullAmount(Versamento v, IbanAccredito postale, LocalDate dataAvviso) {
         Amount amount = new Amount();
         amount.setAmount(v.getImportoTotale());
         amount.setNoticeNumber(v.getNumeroAvviso());
@@ -328,9 +363,8 @@ public class AvvisoPdfPayloadMapper {
         if (postale != null) {
             amount.setIban(mapIban(postale));
         }
-        if (v.getDataScadenza() != null) {
-            amount.setDueDate(v.getDataScadenza().atZoneSameInstant(ZoneId.systemDefault()).toLocalDate());
-        }
+        // Senza data due_date resta assente: govpay-stampe stampa "Rata unica" senza "entro il".
+        amount.setDueDate(dataAvviso);
         return amount;
     }
 
@@ -349,9 +383,63 @@ public class AvvisoPdfPayloadMapper {
         return new byte[0];
     }
 
-    static LocalDate dueDateOf(Versamento v) {
-        return v.getDataScadenza() == null
-                ? null
-                : v.getDataScadenza().atZoneSameInstant(ZoneId.systemDefault()).toLocalDate();
+    /**
+     * Data "entro il" dell'avviso, con la precedenza del core ({@code AvvisoPagamentoUtils} e
+     * {@code AvvisoPagamentoV2Utils.impostaDataScadenza}, link-it/govpay#898) e di portal-api:
+     * <ol>
+     *   <li>{@code proprieta.nascondiDataScadenzaAvviso} a {@code true}: nessuna data;</li>
+     *   <li>{@code proprieta.dataScandenzaAvviso};</li>
+     *   <li>{@code dataValidita};</li>
+     *   <li>{@code dataScadenza};</li>
+     *   <li>{@code dataCreazione} piu' {@code govpay.stampe.giorni-validita-pendenza}, se configurata;</li>
+     *   <li>altrimenti nessuna data.</li>
+     * </ol>
+     * Le date del database sono nel fuso {@value DateTimePatterns#DEFAULT_TIME_ZONE}.
+     */
+    LocalDate dataScadenzaAvviso(Versamento v, ProprietaPendenza proprieta) {
+        if (proprieta != null) {
+            if (Boolean.TRUE.equals(proprieta.getNascondiDataScadenzaAvviso())) {
+                return null;
+            }
+            LocalDate dataAvviso = leggiDataAvviso(proprieta.getDataScandenzaAvviso(), v);
+            if (dataAvviso != null) {
+                return dataAvviso;
+            }
+        }
+        if (v.getDataValidita() != null) {
+            return giorno(v.getDataValidita());
+        }
+        if (v.getDataScadenza() != null) {
+            return giorno(v.getDataScadenza());
+        }
+        if (giorniValiditaPendenza != null && v.getDataCreazione() != null) {
+            return giorno(v.getDataCreazione()).plusDays(giorniValiditaPendenza);
+        }
+        return null;
+    }
+
+    /** Il testo salvato dal core ({@code yyyy-MM-dd'T'HH:mm}, o la sola data) o un timestamp in millisecondi. */
+    private static LocalDate leggiDataAvviso(Object valore, Versamento v) {
+        if (valore == null) {
+            return null;
+        }
+        if (valore instanceof Number millisecondi) {
+            return Instant.ofEpochMilli(millisecondi.longValue()).atZone(FUSO_DATE).toLocalDate();
+        }
+        String testo = valore.toString().trim();
+        if (testo.length() >= 10) {
+            try {
+                return LocalDate.parse(testo.substring(0, 10));
+            } catch (DateTimeException e) {
+                // gestito sotto
+            }
+        }
+        log.warn("Versamento [{}]: proprieta.dataScandenzaAvviso non valida, ignorata: {}",
+                v.getCodVersamentoEnte(), testo);
+        return null;
+    }
+
+    private static LocalDate giorno(OffsetDateTime data) {
+        return data.atZoneSameInstant(FUSO_DATE).toLocalDate();
     }
 }
