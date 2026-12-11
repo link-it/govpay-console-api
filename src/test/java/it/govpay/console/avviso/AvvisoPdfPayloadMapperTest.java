@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Base64;
 
 import org.junit.jupiter.api.Test;
@@ -22,7 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 class AvvisoPdfPayloadMapperTest {
 
-    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper(JsonMapper.shared(), false);
+    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper(JsonMapper.shared(), false, null);
 
     private static Versamento versamento() {
         Stazione stazione = new Stazione();
@@ -352,7 +355,7 @@ class AvvisoPdfPayloadMapperTest {
 
     @Test
     void payOnWebsiteTrueDaConfigurazione() {
-        AvvisoPdfPayloadMapper conSito = new AvvisoPdfPayloadMapper(JsonMapper.shared(), true);
+        AvvisoPdfPayloadMapper conSito = new AvvisoPdfPayloadMapper(JsonMapper.shared(), true, null);
 
         PaymentNotice notice = conSito.toPaymentNotice(versamento(), null);
 
@@ -477,5 +480,96 @@ class AvvisoPdfPayloadMapperTest {
         PaymentNotice notice = mapper.toPaymentNotice(v, null);
 
         assertThat(notice.getInformativaImporto()).isNull();
+    }
+
+    // --- full.due_date: precedenza del core (issue #171, govpay#898) ---
+
+    /** dataValidita 2027-01-15, dataScadenza 2027-02-28, create a mezzanotte di Roma (23:00 UTC del giorno prima). */
+    private static Versamento conDate() {
+        Versamento v = versamento();
+        v.setDataValidita(OffsetDateTime.of(2027, 1, 14, 23, 0, 0, 0, ZoneOffset.UTC));
+        v.setDataScadenza(OffsetDateTime.of(2027, 2, 27, 23, 0, 0, 0, ZoneOffset.UTC));
+        return v;
+    }
+
+    @Test
+    void dueDateSenzaProprietaEDataValidita() {
+        PaymentNotice notice = mapper.toPaymentNotice(conDate(), null);
+
+        assertThat(notice.getFull().getDueDate()).isEqualTo(LocalDate.of(2027, 1, 15));
+    }
+
+    @Test
+    void dueDateSenzaDataValiditaEDataScadenza() {
+        Versamento v = conDate();
+        v.setDataValidita(null);
+
+        assertThat(mapper.toPaymentNotice(v, null).getFull().getDueDate()).isEqualTo(LocalDate.of(2027, 2, 28));
+    }
+
+    @Test
+    void dueDateDaDataScandenzaAvvisoNelFormatoDelCore() {
+        Versamento v = conDate();
+        v.setProprieta("{\"dataScandenzaAvviso\": \"2027-03-31T00:00\"}");
+
+        assertThat(mapper.toPaymentNotice(v, null).getFull().getDueDate()).isEqualTo(LocalDate.of(2027, 3, 31));
+    }
+
+    @Test
+    void dataScandenzaAvvisoNonValidaIgnorata() {
+        Versamento v = conDate();
+        v.setProprieta("{\"dataScandenzaAvviso\": \"31/03/2027\", \"informativaImportoAvviso\": \"Nota\"}");
+
+        PaymentNotice notice = mapper.toPaymentNotice(v, null);
+
+        assertThat(notice.getFull().getDueDate()).isEqualTo(LocalDate.of(2027, 1, 15));
+        assertThat(notice.getInformativaImporto()).isEqualTo("Nota");
+    }
+
+    @Test
+    void nascondiDataScadenzaAvvisoTogliLaData() {
+        Versamento v = conDate();
+        v.setProprieta("{\"nascondiDataScadenzaAvviso\": true, \"dataScandenzaAvviso\": \"2027-03-31T00:00\"}");
+
+        assertThat(mapper.toPaymentNotice(v, null).getFull().getDueDate()).isNull();
+    }
+
+    @Test
+    void nascondiDataScadenzaAvvisoAncheConBollettinoEBilingue() {
+        Versamento v = conDate();
+        v.setProprieta("{\"nascondiDataScadenzaAvviso\": true, \"linguaSecondariaCausale\": \"TARI payment 2026\"}");
+        primoSingoloVersamento(v).setIbanAccredito(iban("IT60X0542811101000000123456", true));
+
+        PaymentNotice notice = mapper.toPaymentNotice(v, LinguaSecondaria.EN);
+
+        assertThat(notice.getPostal()).isTrue();
+        assertThat(notice.getSecondLanguage()).isNotNull();
+        assertThat(notice.getFull().getDueDate()).isNull();
+    }
+
+    @Test
+    void senzaDateNessunaDataSenzaGiorniValidita() {
+        Versamento v = versamento();
+        v.setDataCreazione(OffsetDateTime.of(2027, 1, 10, 9, 0, 0, 0, ZoneOffset.UTC));
+
+        assertThat(mapper.toPaymentNotice(v, null).getFull().getDueDate()).isNull();
+    }
+
+    @Test
+    void senzaDateDataCreazionePiuGiorniValiditaConfigurati() {
+        AvvisoPdfPayloadMapper conGiorni = new AvvisoPdfPayloadMapper(JsonMapper.shared(), false, 30);
+        Versamento v = versamento();
+        v.setDataCreazione(OffsetDateTime.of(2027, 1, 10, 9, 0, 0, 0, ZoneOffset.UTC));
+
+        assertThat(conGiorni.toPaymentNotice(v, null).getFull().getDueDate()).isEqualTo(LocalDate.of(2027, 2, 9));
+    }
+
+    @Test
+    void giorniValiditaNonValidiIgnorati() {
+        AvvisoPdfPayloadMapper conZero = new AvvisoPdfPayloadMapper(JsonMapper.shared(), false, 0);
+        Versamento v = versamento();
+        v.setDataCreazione(OffsetDateTime.of(2027, 1, 10, 9, 0, 0, 0, ZoneOffset.UTC));
+
+        assertThat(conZero.toPaymentNotice(v, null).getFull().getDueDate()).isNull();
     }
 }
