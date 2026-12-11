@@ -1,3 +1,14 @@
+2026-12-11  Giuliano Pintori <pintori@link.it>
+
+	* [Avvisi] #171 Data "entro il" dell'avviso PDF con la precedenza del
+	core (govpay#898) e di portal-api: proprieta.nascondiDataScadenzaAvviso
+	a true toglie la data (anche con bollettino e bilingue), poi
+	proprieta.dataScandenzaAvviso, dataValidita, dataScadenza e, se
+	configurata, data di creazione piu' govpay.stampe.giorni-validita-pendenza
+	(come it.govpay.modello3.sanp24.giorniValiditaDaAssegnarePendenzaSenzaDataValidita
+	del core, default vuota). Prima l'avviso riportava sempre dataScadenza.
+	Le date sono nel fuso Europe/Rome.
+
 2026-12-10  Giuliano Pintori <pintori@link.it>
 
 	* [Avvisi] #169 Avviso PDF: creditor.pay_on_website da configurazione
