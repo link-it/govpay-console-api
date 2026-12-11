@@ -1,5 +1,8 @@
 2026-12-11  Giuliano Pintori <pintori@link.it>
 
+	* [Release] Avanzata la versione del progetto da 1.0.0-SNAPSHOT a 1.0.0.
+	File aggiornati: pom.xml, ChangeLog, RELEASE_NOTES.md (nuovo).
+
 	* [Avvisi] #171 Data "entro il" dell'avviso PDF con la precedenza del
 	core (govpay#898) e di portal-api: proprieta.nascondiDataScadenzaAvviso
 	a true toglie la data (anche con bollettino e bilingue), poi
