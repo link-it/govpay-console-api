@@ -37,7 +37,7 @@ class StampePayloadContractTest {
 
     private static final String SPEC = "/openapi/govpay-stampe.yaml";
 
-    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper(JsonMapper.shared());
+    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper(JsonMapper.shared(), false);
     private final ObjectMapper json = JsonMapper.builder().findAndAddModules().build();
 
     @Test

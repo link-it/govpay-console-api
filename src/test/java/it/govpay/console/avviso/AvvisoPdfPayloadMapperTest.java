@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 class AvvisoPdfPayloadMapperTest {
 
-    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper(JsonMapper.shared());
+    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper(JsonMapper.shared(), false);
 
     private static Versamento versamento() {
         Stazione stazione = new Stazione();
@@ -340,6 +340,24 @@ class AvvisoPdfPayloadMapperTest {
     }
 
     // --- title ('oggetto del pagamento'): la causale vera, non un'intestazione fissa ---
+
+    // --- creditor.pay_on_website (issue #169) ---
+
+    @Test
+    void payOnWebsiteFalseDiDefault() {
+        PaymentNotice notice = mapper.toPaymentNotice(versamento(), null);
+
+        assertThat(notice.getCreditor().getPayOnWebsite()).isFalse();
+    }
+
+    @Test
+    void payOnWebsiteTrueDaConfigurazione() {
+        AvvisoPdfPayloadMapper conSito = new AvvisoPdfPayloadMapper(JsonMapper.shared(), true);
+
+        PaymentNotice notice = conSito.toPaymentNotice(versamento(), null);
+
+        assertThat(notice.getCreditor().getPayOnWebsite()).isTrue();
+    }
 
     @Test
     void titleEhLaCausaleComeSalvata() {
