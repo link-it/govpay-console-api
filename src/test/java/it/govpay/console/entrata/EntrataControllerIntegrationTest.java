@@ -285,6 +285,28 @@ class EntrataControllerIntegrationTest {
     }
 
     @Test
+    void createWithIdEntrataFuoriPatternReturns400() throws Exception {
+        String body = """
+                {"idEntrata":"<scrIpt>alert(1);</scRipt>","descrizione":"Xss","tipoContabilita":"SIOPE","codiceContabilita":"1"}""";
+        mvc.perform(post("/entrate").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType("application/problem+json"))
+                .andExpect(jsonPath("$.errors[0].field", is("idEntrata")));
+    }
+
+    @Test
+    void createWithIdEntrataOltre35CaratteriReturns400() throws Exception {
+        String body = """
+                {"idEntrata":"%s","descrizione":"Lungo","tipoContabilita":"SIOPE","codiceContabilita":"1"}"""
+                .formatted("A".repeat(36));
+        mvc.perform(post("/entrate").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("idEntrata")));
+    }
+
+    @Test
     void createWithMissingFieldReturns400() throws Exception {
         String body = """
                 {"idEntrata":"COSAP","tipoContabilita":"SIOPE","codiceContabilita":"1"}""";

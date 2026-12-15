@@ -260,6 +260,16 @@ class EntrataDominioControllerIntegrationTest {
     }
 
     @Test
+    void createWithIdEntrataFuoriPatternReturns400() throws Exception {
+        String body = """
+                {"idEntrata":"<scrIpt>alert(1);</scRipt>","abilitato":true}""";
+        mvc.perform(post("/domini/" + ID_DOMINIO + "/entrate").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("idEntrata")));
+    }
+
+    @Test
     void createWithUnknownGlobalEntrataReturns422() throws Exception {
         String body = """
                 {"idEntrata":"NOPE","abilitato":true}""";
