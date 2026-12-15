@@ -9613,7 +9613,10 @@ components:
       properties:
         idRuolo:
           type: string
-          description: Identificativo del ruolo.
+          description: |
+            Identificativo del ruolo: lettere, cifre, `-` e `_`, al massimo
+            255 caratteri (stesse regole del core).
+          pattern: '^[a-zA-Z0-9\-_]{1,255}$'
           example: AMMINISTRATORE
         acl:
           type: array
@@ -10285,8 +10288,10 @@ components:
       properties:
         idEntrata:
           type: string
-          description: Codice identificativo della tipologia di entrata.
-          maxLength: 255
+          description: |
+            Codice identificativo della tipologia di entrata: lettere, cifre,
+            `-`, `_` e `.`, al massimo 35 caratteri (stesse regole del core).
+          pattern: '^[a-zA-Z0-9\-_\.]{1,35}$'
         descrizione:
           type: string
           maxLength: 255
@@ -10372,8 +10377,10 @@ components:
       properties:
         idEntrata:
           type: string
-          description: Codice dell'entrata globale da associare. Deve esistere.
-          maxLength: 255
+          description: |
+            Codice dell'entrata globale da associare. Deve esistere. Lettere,
+            cifre, `-`, `_` e `.`, al massimo 35 caratteri (stesse regole del core).
+          pattern: '^[a-zA-Z0-9\-_\.]{1,35}$'
         abilitato:
           type: boolean
         ibanAccredito:
