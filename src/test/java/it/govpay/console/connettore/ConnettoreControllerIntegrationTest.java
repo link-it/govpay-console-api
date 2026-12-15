@@ -40,7 +40,7 @@ class ConnettoreControllerIntegrationTest {
 
     private static final String PRINCIPAL = "operatore1";
     private static final String PASSWORD = "secret";
-    private static final String PDD_COD = "INT-001";
+    private static final String PDD_COD = "01234567890";
 
     @Autowired
     private MockMvc mvc;
@@ -76,7 +76,7 @@ class ConnettoreControllerIntegrationTest {
         grantScrittura(PRINCIPAL);
 
         Intermediario i = new Intermediario();
-        i.setCodIntermediario("INT-001");
+        i.setCodIntermediario("01234567890");
         i.setDenominazione("Alfa");
         i.setPrincipal("p");
         i.setPrincipalOriginale("p");
@@ -93,7 +93,7 @@ class ConnettoreControllerIntegrationTest {
 
     @Test
     void requiresAuthentication() throws Exception {
-        mvc.perform(get("/intermediari/INT-001/connettori/pagopa"))
+        mvc.perform(get("/intermediari/01234567890/connettori/pagopa"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentType("application/problem+json"));
     }
@@ -102,7 +102,7 @@ class ConnettoreControllerIntegrationTest {
 
     @Test
     void getEmptyPagopaSlotReturnsDisabledNone() throws Exception {
-        mvc.perform(get("/intermediari/INT-001/connettori/pagopa").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari/01234567890/connettori/pagopa").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(header().exists("ETag"))
                 .andExpect(jsonPath("$.abilitato", is(false)))
@@ -117,7 +117,7 @@ class ConnettoreControllerIntegrationTest {
         seed(PDD_COD, "API_KEY_AUTH_API_ID_NAME", "my-api-id");
         seed(PDD_COD, "API_KEY_AUTH_API_KEY_NAME", "super-secret");
 
-        mvc.perform(get("/intermediari/INT-001/connettori/pagopa").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari/01234567890/connettori/pagopa").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.abilitato", is(true)))
                 .andExpect(jsonPath("$.urlRPT", is("https://pdd.example")))
@@ -129,7 +129,7 @@ class ConnettoreControllerIntegrationTest {
 
     @Test
     void getAcaEmptySlotHasSecondaryShape() throws Exception {
-        mvc.perform(get("/intermediari/INT-001/connettori/pagopa-aca").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari/01234567890/connettori/pagopa-aca").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.abilitato", is(false)))
                 .andExpect(jsonPath("$.abilitaGDE", is(false)))
@@ -138,7 +138,7 @@ class ConnettoreControllerIntegrationTest {
 
     @Test
     void getUnknownIntermediarioReturns404() throws Exception {
-        mvc.perform(get("/intermediari/INT-NOPE/connettori/pagopa").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari/99999999998/connettori/pagopa").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isNotFound());
     }
 
@@ -146,7 +146,7 @@ class ConnettoreControllerIntegrationTest {
     void allSixChannelsAreRoutable() throws Exception {
         for (String c : new String[] {"pagopa", "pagopa-aca", "pagopa-gpd", "pagopa-fr",
                 "pagopa-backoffice-ec", "pagopa-recupero-rt"}) {
-            mvc.perform(get("/intermediari/INT-001/connettori/" + c).with(httpBasic(PRINCIPAL, PASSWORD)))
+            mvc.perform(get("/intermediari/01234567890/connettori/" + c).with(httpBasic(PRINCIPAL, PASSWORD)))
                     .andExpect(status().isOk());
         }
     }
@@ -158,7 +158,7 @@ class ConnettoreControllerIntegrationTest {
         String etag = currentEtag("pagopa");
         String body = """
                 {"abilitato":true,"urlRPT":"https://new.pdd","auth":{"tipoAutenticazione":"SSL","sslTipo":"CLIENT","ksLocation":"/ks"}}""";
-        String newEtag = mvc.perform(put("/intermediari/INT-001/connettori/pagopa")
+        String newEtag = mvc.perform(put("/intermediari/01234567890/connettori/pagopa")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
@@ -177,7 +177,7 @@ class ConnettoreControllerIntegrationTest {
         String etag = currentEtag("pagopa");
         String body = """
                 {"abilitato":true,"urlRPT":"https://x","auth":{"tipoAutenticazione":"NONE"}}""";
-        mvc.perform(put("/intermediari/INT-001/connettori/pagopa")
+        mvc.perform(put("/intermediari/01234567890/connettori/pagopa")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk());
@@ -189,7 +189,7 @@ class ConnettoreControllerIntegrationTest {
     void replaceWithWrongIfMatchReturns412() throws Exception {
         String body = """
                 {"abilitato":true,"urlRPT":"https://x","auth":{"tipoAutenticazione":"NONE"}}""";
-        mvc.perform(put("/intermediari/INT-001/connettori/pagopa")
+        mvc.perform(put("/intermediari/01234567890/connettori/pagopa")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", "\"deadbeef\"")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isPreconditionFailed());
@@ -199,7 +199,7 @@ class ConnettoreControllerIntegrationTest {
     void replaceWithoutIfMatchReturns428() throws Exception {
         String body = """
                 {"abilitato":true,"urlRPT":"https://x","auth":{"tipoAutenticazione":"NONE"}}""";
-        mvc.perform(put("/intermediari/INT-001/connettori/pagopa")
+        mvc.perform(put("/intermediari/01234567890/connettori/pagopa")
                         .with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isPreconditionRequired());
@@ -209,7 +209,7 @@ class ConnettoreControllerIntegrationTest {
     void replaceUnknownIntermediarioReturns404() throws Exception {
         String body = """
                 {"abilitato":true,"urlRPT":"https://x","auth":{"tipoAutenticazione":"NONE"}}""";
-        mvc.perform(put("/intermediari/INT-NOPE/connettori/pagopa")
+        mvc.perform(put("/intermediari/99999999998/connettori/pagopa")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", "*")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isNotFound());
@@ -220,14 +220,14 @@ class ConnettoreControllerIntegrationTest {
         String etag = currentEtag("pagopa-aca");
         String body = """
                 {"abilitato":true,"url":"https://aca","abilitaGDE":true,"auth":{"tipoAutenticazione":"NONE"}}""";
-        mvc.perform(put("/intermediari/INT-001/connettori/pagopa-aca")
+        mvc.perform(put("/intermediari/01234567890/connettori/pagopa-aca")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.abilitaGDE", is(true)));
-        Intermediario reloaded = intermediarioRepository.findByCodIntermediario("INT-001").orElseThrow();
-        org.assertj.core.api.Assertions.assertThat(reloaded.getCodConnettoreAca()).isEqualTo("INT-001_ACA");
-        org.assertj.core.api.Assertions.assertThat(propertyValue("INT-001_ACA", "URL")).isEqualTo("https://aca");
+        Intermediario reloaded = intermediarioRepository.findByCodIntermediario("01234567890").orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(reloaded.getCodConnettoreAca()).isEqualTo("01234567890_ACA");
+        org.assertj.core.api.Assertions.assertThat(propertyValue("01234567890_ACA", "URL")).isEqualTo("https://aca");
     }
 
     @Test
@@ -235,7 +235,7 @@ class ConnettoreControllerIntegrationTest {
         String etag = currentEtag("pagopa-gpd");
         String body = """
                 {"abilitato":true,"url":"https://gpd","abilitaGDE":false,"auth":{"tipoAutenticazione":"OAUTH2","clientId":"cid","scope":"sc","urlTokenEndpoint":"https://token"}}""";
-        mvc.perform(put("/intermediari/INT-001/connettori/pagopa-gpd")
+        mvc.perform(put("/intermediari/01234567890/connettori/pagopa-gpd")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
@@ -250,7 +250,7 @@ class ConnettoreControllerIntegrationTest {
     void putCredenzialiReturns204AndPersistsWithoutExposing() throws Exception {
         String body = """
                 {"subscriptionKey":"sub-123","apiKey":"api-secret","clientSecret":"cs"}""";
-        mvc.perform(put("/intermediari/INT-001/connettori/pagopa/credenziali")
+        mvc.perform(put("/intermediari/01234567890/connettori/pagopa/credenziali")
                         .with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isNoContent());
@@ -260,7 +260,7 @@ class ConnettoreControllerIntegrationTest {
         org.assertj.core.api.Assertions.assertThat(propertyValue(PDD_COD, "API_KEY_AUTH_API_KEY_NAME"))
                 .isEqualTo("api-secret");
 
-        mvc.perform(get("/intermediari/INT-001/connettori/pagopa").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari/01234567890/connettori/pagopa").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.subscriptionKey").doesNotExist())
                 .andExpect(jsonPath("$.auth.apiKey").doesNotExist());
@@ -272,7 +272,7 @@ class ConnettoreControllerIntegrationTest {
         seed(PDD_COD, "ABILITATO", "true");
         String body = """
                 {"subscriptionKey":"sub-xyz"}""";
-        mvc.perform(put("/intermediari/INT-001/connettori/pagopa/credenziali")
+        mvc.perform(put("/intermediari/01234567890/connettori/pagopa/credenziali")
                         .with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isNoContent());
@@ -281,7 +281,7 @@ class ConnettoreControllerIntegrationTest {
 
     @Test
     void unsupportedChannelReturns404() throws Exception {
-        mvc.perform(get("/intermediari/INT-001/connettori/ftp").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari/01234567890/connettori/ftp").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isNotFound());
     }
 
@@ -300,14 +300,14 @@ class ConnettoreControllerIntegrationTest {
         String weak = "W/" + currentEtag("pagopa");
         String body = """
                 {"abilitato":true,"urlRPT":"https://x","auth":{"tipoAutenticazione":"NONE"}}""";
-        mvc.perform(put("/intermediari/INT-001/connettori/pagopa")
+        mvc.perform(put("/intermediari/01234567890/connettori/pagopa")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", weak)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isPreconditionFailed());
     }
 
     private String currentEtag(String canale) throws Exception {
-        return mvc.perform(get("/intermediari/INT-001/connettori/" + canale)
+        return mvc.perform(get("/intermediari/01234567890/connettori/" + canale)
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getHeader("ETag");
@@ -325,7 +325,7 @@ class ConnettoreControllerIntegrationTest {
     @Test
     void getSenzaDirittoAnagraficaPagoPaReturns403() throws Exception {
         newUtenzaSenzaDiritti("senza-diritto");
-        mvc.perform(get("/intermediari/INT-001/connettori/pagopa").with(httpBasic("senza-diritto", PASSWORD)))
+        mvc.perform(get("/intermediari/01234567890/connettori/pagopa").with(httpBasic("senza-diritto", PASSWORD)))
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentType("application/problem+json"))
                 .andExpect(jsonPath("$.detail", containsString("Anagrafica PagoPA")));
@@ -334,7 +334,7 @@ class ConnettoreControllerIntegrationTest {
     @Test
     void putCredenzialiSenzaDirittoAnagraficaPagoPaReturns403() throws Exception {
         newUtenzaSenzaDiritti("senza-diritto");
-        mvc.perform(put("/intermediari/INT-001/connettori/pagopa/credenziali")
+        mvc.perform(put("/intermediari/01234567890/connettori/pagopa/credenziali")
                         .with(httpBasic("senza-diritto", PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"subscriptionKey\":\"x\"}"))
                 .andExpect(status().isForbidden())
@@ -354,9 +354,9 @@ class ConnettoreControllerIntegrationTest {
     void soloDirittoDiLetturaConsenteGetENonScrittura() throws Exception {
         newUtenzaConSoloLettura("solo-lettura");
 
-        mvc.perform(get("/intermediari/INT-001/connettori/pagopa").with(httpBasic("solo-lettura", PASSWORD)))
+        mvc.perform(get("/intermediari/01234567890/connettori/pagopa").with(httpBasic("solo-lettura", PASSWORD)))
                 .andExpect(status().isOk());
-        mvc.perform(put("/intermediari/INT-001/connettori/pagopa/credenziali")
+        mvc.perform(put("/intermediari/01234567890/connettori/pagopa/credenziali")
                         .with(httpBasic("solo-lettura", PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"subscriptionKey\":\"x\"}"))
                 .andExpect(status().isForbidden());
@@ -366,7 +366,7 @@ class ConnettoreControllerIntegrationTest {
     @Test
     void getIntermediarioInesistenteSenzaDirittoReturns403NonRivela404() throws Exception {
         newUtenzaSenzaDiritti("senza-diritto-404");
-        mvc.perform(get("/intermediari/INT-999/connettori/pagopa").with(httpBasic("senza-diritto-404", PASSWORD)))
+        mvc.perform(get("/intermediari/99999999999/connettori/pagopa").with(httpBasic("senza-diritto-404", PASSWORD)))
                 .andExpect(status().isForbidden());
     }
 
