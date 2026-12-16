@@ -125,6 +125,24 @@ class ConnettoreValidatorTest {
     }
 
     @Test
+    void emailValidaComeIlPatternDelCore() {
+        java.util.regex.Pattern core = java.util.regex.Pattern.compile("^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)*$");
+        for (String s : new String[] {"a@b", "a@b.it", "a.b+c_d-e@x-y.z.it", "a@b..it", "a@.b", "a@b.", "a@",
+                "@b.it", "a@@b", "a@b@c", "a b@c.it", "a@b_c.it", ".a@b.it", "a@-b-.it", "a@b.c-"}) {
+            org.assertj.core.api.Assertions.assertThat(ConnettoreValidator.emailValida(s))
+                    .as(s).isEqualTo(core.matcher(s).matches());
+        }
+    }
+
+    @Test
+    void notificaEmailConIndirizzoMoltoLungoRifiutataSenzaStackOverflow() {
+        String lungo = "a@" + "b.".repeat(20_000) + "it";
+        campoInErrore(() -> ConnettoreValidator.validaDominio(
+                json(MYPIVOT_EMAIL + ",\"emailIndirizzi\":[\"" + lungo + "\"]}"),
+                ConnettoreDominioCanale.MYPIVOT), "emailIndirizzi");
+    }
+
+    @Test
     void notificaEmailSenzaAllegatoRichiedeDownloadBaseUrl() {
         String body = MYPIVOT_EMAIL.replace("\"emailAllegato\":true", "\"emailAllegato\":false")
                 + ",\"emailIndirizzi\":[\"a@b.it\"]}";
