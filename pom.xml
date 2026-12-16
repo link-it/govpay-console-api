@@ -39,6 +39,8 @@
 
         <!-- SonarCloud -->
         <sonar.coverage.exclusions>**/test/**,**/*Test*.java</sonar.coverage.exclusions>
+        <!-- Script della pipeline (analisi delle licenze): non fanno parte del prodotto -->
+        <sonar.exclusions>.github/**</sonar.exclusions>
     </properties>
 
     <repositories>
