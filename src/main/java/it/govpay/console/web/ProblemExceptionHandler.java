@@ -6,12 +6,14 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -139,8 +141,9 @@ public class ProblemExceptionHandler {
     public ResponseEntity<Problem> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex,
                                                             HttpServletRequest request) {
         HttpHeaders headers = new HttpHeaders();
-        if (ex.getSupportedHttpMethods() != null) {
-            headers.setAllow(ex.getSupportedHttpMethods());
+        Set<HttpMethod> ammessi = ex.getSupportedHttpMethods();
+        if (ammessi != null) {
+            headers.setAllow(ammessi);
         }
         String detail = "Metodo " + ex.getMethod() + " non supportato per la risorsa"
                 + (ex.getSupportedMethods() != null

@@ -3,6 +3,12 @@
 	* [Release] Avanzata la versione del progetto da 1.0.0 a 1.0.1-SNAPSHOT
 	per lo sviluppo successivo al rilascio della 1.0.0.
 
+	* [Qualita'] #182 Segnalazioni Sonar sulle modifiche dalla 1.0.0:
+	controllo EMAIL di ConnettoreValidator senza gruppi ripetuti nella regex
+	(niente backtracking ne' stack overflow su indirizzi molto lunghi, stessi
+	valori ammessi di PATTERN_EMAIL), tolta la / ripetuta nella classe della regex URL, costanti per
+	i nomi dei campi ripetuti, header Allow del 405 senza doppia lettura.
+
 	* [Validazione] #182 Connettori di intermediario, dominio e applicazione
 	validati con le regole del core (ConnettoreValidator): URL nel formato
 	del core, campi obbligatori se abilitato e secondo il tipo (email, file
