@@ -80,9 +80,9 @@ class IntermediarioControllerIntegrationTest {
         operatoreRepository.save(op);
         grantScrittura(PRINCIPAL);
 
-        newIntermediario("INT-001", "Alfa SPA", "p-alfa", "CONN-PDD-1", true);
-        newIntermediario("INT-002", "Beta SRL", "p-beta", "CONN-PDD-2", false);
-        newIntermediario("INT-003", "Gamma SCARL", "p-gamma", "CONN-PDD-3", true);
+        newIntermediario("01234567890", "Alfa SPA", "p-alfa", "CONN-PDD-1", true);
+        newIntermediario("01234567891", "Beta SRL", "p-beta", "CONN-PDD-2", false);
+        newIntermediario("01234567892", "Gamma SCARL", "p-gamma", "CONN-PDD-3", true);
     }
 
     private void newIntermediario(String cod, String denom, String principal, String pdd, boolean abilitato) {
@@ -135,10 +135,10 @@ class IntermediarioControllerIntegrationTest {
 
     @Test
     void filterByCodIntermediarioPartial() throws Exception {
-        mvc.perform(get("/intermediari").param("idIntermediario", "001").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari").param("idIntermediario", "7890").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results", hasSize(1)))
-                .andExpect(jsonPath("$.results[0].idIntermediario", is("INT-001")));
+                .andExpect(jsonPath("$.results[0].idIntermediario", is("01234567890")));
     }
 
     @Test
@@ -146,7 +146,7 @@ class IntermediarioControllerIntegrationTest {
         mvc.perform(get("/intermediari").param("denominazione", "alf").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results", hasSize(1)))
-                .andExpect(jsonPath("$.results[0].idIntermediario", is("INT-001")));
+                .andExpect(jsonPath("$.results[0].idIntermediario", is("01234567890")));
     }
 
     @Test
@@ -154,7 +154,7 @@ class IntermediarioControllerIntegrationTest {
         mvc.perform(get("/intermediari").param("abilitato", "false").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results", hasSize(1)))
-                .andExpect(jsonPath("$.results[0].idIntermediario", is("INT-002")));
+                .andExpect(jsonPath("$.results[0].idIntermediario", is("01234567891")));
     }
 
     @Test
@@ -162,7 +162,7 @@ class IntermediarioControllerIntegrationTest {
         mvc.perform(get("/intermediari").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results[*].idIntermediario",
-                        contains("INT-001", "INT-002", "INT-003")));
+                        contains("01234567890", "01234567891", "01234567892")));
     }
 
     @Test
@@ -170,7 +170,7 @@ class IntermediarioControllerIntegrationTest {
         mvc.perform(get("/intermediari").param("sort", "-idIntermediario").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results[*].idIntermediario",
-                        contains("INT-003", "INT-002", "INT-001")));
+                        contains("01234567892", "01234567891", "01234567890")));
     }
 
     @Test
@@ -194,10 +194,10 @@ class IntermediarioControllerIntegrationTest {
 
     @Test
     void getExistingReturnsDetailWithEtag() throws Exception {
-        mvc.perform(get("/intermediari/INT-001").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari/01234567890").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(header().exists("ETag"))
-                .andExpect(jsonPath("$.idIntermediario", is("INT-001")))
+                .andExpect(jsonPath("$.idIntermediario", is("01234567890")))
                 .andExpect(jsonPath("$.denominazione", is("Alfa SPA")))
                 .andExpect(jsonPath("$.principalPagoPa", is("p-alfa")))
                 .andExpect(jsonPath("$.abilitato", is(true)))
@@ -206,7 +206,7 @@ class IntermediarioControllerIntegrationTest {
 
     @Test
     void getUnknownReturns404() throws Exception {
-        mvc.perform(get("/intermediari/INT-999").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari/99999999999").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType("application/problem+json"));
     }
@@ -216,20 +216,20 @@ class IntermediarioControllerIntegrationTest {
     @Test
     void createReturns201WithLocationAndEtag() throws Exception {
         String body = """
-                {"idIntermediario":"INT-NEW","denominazione":"Delta","principalPagoPa":"p-delta","abilitato":true}""";
+                {"idIntermediario":"01234567894","denominazione":"Delta","principalPagoPa":"p-delta","abilitato":true}""";
         mvc.perform(post("/intermediari").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", containsString("/intermediari/INT-NEW")))
+                .andExpect(header().string("Location", containsString("/intermediari/01234567894")))
                 .andExpect(header().exists("ETag"))
-                .andExpect(jsonPath("$.idIntermediario", is("INT-NEW")))
+                .andExpect(jsonPath("$.idIntermediario", is("01234567894")))
                 .andExpect(jsonPath("$.denominazione", is("Delta")));
     }
 
     @Test
     void createDuplicateReturns409() throws Exception {
         String body = """
-                {"idIntermediario":"INT-001","denominazione":"Dup","principalPagoPa":"p","abilitato":true}""";
+                {"idIntermediario":"01234567890","denominazione":"Dup","principalPagoPa":"p","abilitato":true}""";
         mvc.perform(post("/intermediari").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict())
@@ -237,9 +237,37 @@ class IntermediarioControllerIntegrationTest {
     }
 
     @Test
+    void createWithIdIntermediarioNonNumericoReturns400() throws Exception {
+        String body = """
+                {"idIntermediario":"INT-001","denominazione":"Delta","principalPagoPa":"p-delta","abilitato":true}""";
+        mvc.perform(post("/intermediari").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType("application/problem+json"))
+                .andExpect(jsonPath("$.errors[0].field", is("idIntermediario")));
+    }
+
+    @Test
+    void createWithIdIntermediarioDi10CifreReturns400() throws Exception {
+        String body = """
+                {"idIntermediario":"0123456789","denominazione":"Delta","principalPagoPa":"p-delta","abilitato":true}""";
+        mvc.perform(post("/intermediari").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("idIntermediario")));
+    }
+
+    @Test
+    void getWithIdIntermediarioNonNumericoReturns400() throws Exception {
+        mvc.perform(get("/intermediari/INT-001").with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType("application/problem+json"));
+    }
+
+    @Test
     void createWithMissingFieldReturns400() throws Exception {
         String body = """
-                {"idIntermediario":"INT-NEW","principalPagoPa":"p","abilitato":true}""";
+                {"idIntermediario":"01234567894","principalPagoPa":"p","abilitato":true}""";
         mvc.perform(post("/intermediari").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
@@ -250,7 +278,7 @@ class IntermediarioControllerIntegrationTest {
     void createWritesAudit() throws Exception {
         long before = countAudit("INTERMEDIARIO_CREATE");
         String body = """
-                {"idIntermediario":"INT-AUD","denominazione":"Aud","principalPagoPa":"p","abilitato":true}""";
+                {"idIntermediario":"01234567893","denominazione":"Aud","principalPagoPa":"p","abilitato":true}""";
         mvc.perform(post("/intermediari").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated());
@@ -261,10 +289,10 @@ class IntermediarioControllerIntegrationTest {
 
     @Test
     void replaceWithCorrectIfMatchSucceeds() throws Exception {
-        String etag = currentEtag("INT-001");
+        String etag = currentEtag("01234567890");
         String body = """
                 {"denominazione":"Alfa Aggiornata","principalPagoPa":"p-alfa2","abilitato":false}""";
-        String newEtag = mvc.perform(put("/intermediari/INT-001").with(httpBasic(PRINCIPAL, PASSWORD))
+        String newEtag = mvc.perform(put("/intermediari/01234567890").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
@@ -278,7 +306,7 @@ class IntermediarioControllerIntegrationTest {
     void replaceWithWrongIfMatchReturns412() throws Exception {
         String body = """
                 {"denominazione":"X","principalPagoPa":"p","abilitato":true}""";
-        mvc.perform(put("/intermediari/INT-001").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(put("/intermediari/01234567890").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", "\"deadbeef\"")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isPreconditionFailed())
@@ -289,7 +317,7 @@ class IntermediarioControllerIntegrationTest {
     void replaceWithoutIfMatchReturns428() throws Exception {
         String body = """
                 {"denominazione":"X","principalPagoPa":"p","abilitato":true}""";
-        mvc.perform(put("/intermediari/INT-001").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(put("/intermediari/01234567890").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isPreconditionRequired())
                 .andExpect(content().contentType("application/problem+json"));
@@ -299,7 +327,7 @@ class IntermediarioControllerIntegrationTest {
     void replaceUnknownReturns404() throws Exception {
         String body = """
                 {"denominazione":"X","principalPagoPa":"p","abilitato":true}""";
-        mvc.perform(put("/intermediari/INT-999").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(put("/intermediari/99999999999").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", "*")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isNotFound());
@@ -308,10 +336,10 @@ class IntermediarioControllerIntegrationTest {
     @Test
     void replaceWritesAudit() throws Exception {
         long before = countAudit("INTERMEDIARIO_MODIFICA");
-        String etag = currentEtag("INT-001");
+        String etag = currentEtag("01234567890");
         String body = """
                 {"denominazione":"Alfa Mod","principalPagoPa":"p","abilitato":true}""";
-        mvc.perform(put("/intermediari/INT-001").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(put("/intermediari/01234567890").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk());
@@ -322,10 +350,10 @@ class IntermediarioControllerIntegrationTest {
 
     @Test
     void patchReplaceFieldSucceeds() throws Exception {
-        String etag = currentEtag("INT-001");
+        String etag = currentEtag("01234567890");
         String patch = """
                 [{"op":"replace","path":"/denominazione","value":"Alfa Patchata"}]""";
-        mvc.perform(patch("/intermediari/INT-001").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(patch("/intermediari/01234567890").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", etag)
                         .contentType(JSON_PATCH).content(patch))
                 .andExpect(status().isOk())
@@ -335,10 +363,10 @@ class IntermediarioControllerIntegrationTest {
 
     @Test
     void patchChangingIdIntermediarioReturns400() throws Exception {
-        String etag = currentEtag("INT-001");
+        String etag = currentEtag("01234567890");
         String patch = """
-                [{"op":"replace","path":"/idIntermediario","value":"INT-XXX"}]""";
-        mvc.perform(patch("/intermediari/INT-001").with(httpBasic(PRINCIPAL, PASSWORD))
+                [{"op":"replace","path":"/idIntermediario","value":"01234567899"}]""";
+        mvc.perform(patch("/intermediari/01234567890").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", etag)
                         .contentType(JSON_PATCH).content(patch))
                 .andExpect(status().isBadRequest())
@@ -347,10 +375,10 @@ class IntermediarioControllerIntegrationTest {
 
     @Test
     void patchRemovingRequiredFieldReturns400() throws Exception {
-        String etag = currentEtag("INT-001");
+        String etag = currentEtag("01234567890");
         String patch = """
                 [{"op":"remove","path":"/principalPagoPa"}]""";
-        mvc.perform(patch("/intermediari/INT-001").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(patch("/intermediari/01234567890").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", etag)
                         .contentType(JSON_PATCH).content(patch))
                 .andExpect(status().isBadRequest());
@@ -360,7 +388,7 @@ class IntermediarioControllerIntegrationTest {
     void patchWithWrongIfMatchReturns412() throws Exception {
         String patch = """
                 [{"op":"replace","path":"/denominazione","value":"X"}]""";
-        mvc.perform(patch("/intermediari/INT-001").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(patch("/intermediari/01234567890").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", "\"deadbeef\"")
                         .contentType(JSON_PATCH).content(patch))
                 .andExpect(status().isPreconditionFailed());
@@ -368,10 +396,10 @@ class IntermediarioControllerIntegrationTest {
 
     @Test
     void patchUnsupportedPointerReturns400() throws Exception {
-        String etag = currentEtag("INT-001");
+        String etag = currentEtag("01234567890");
         String patch = """
                 [{"op":"replace","path":"/nested/field","value":"X"}]""";
-        mvc.perform(patch("/intermediari/INT-001").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(patch("/intermediari/01234567890").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", etag)
                         .contentType(JSON_PATCH).content(patch))
                 .andExpect(status().isBadRequest());
@@ -438,7 +466,7 @@ class IntermediarioControllerIntegrationTest {
         utenzaRepository.save(utenza);
 
         String body = """
-                {"idIntermediario":"INT-NEW","denominazione":"Delta","principalPagoPa":"p-delta","abilitato":true}""";
+                {"idIntermediario":"01234567894","denominazione":"Delta","principalPagoPa":"p-delta","abilitato":true}""";
         mvc.perform(post("/intermediari").with(httpBasic("senza-diritto", PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden())
@@ -468,7 +496,7 @@ class IntermediarioControllerIntegrationTest {
                 .andExpect(status().isOk());
 
         String body = """
-                {"idIntermediario":"INT-NEW2","denominazione":"Epsilon","principalPagoPa":"p-epsilon","abilitato":true}""";
+                {"idIntermediario":"01234567895","denominazione":"Epsilon","principalPagoPa":"p-epsilon","abilitato":true}""";
         mvc.perform(post("/intermediari").with(httpBasic("solo-lettura", PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden());
@@ -487,7 +515,7 @@ class IntermediarioControllerIntegrationTest {
         utenza.setPassword(encoder.encode(PASSWORD));
         utenzaRepository.save(utenza);
 
-        mvc.perform(get("/intermediari/INT-999").with(httpBasic("senza-diritto-404", PASSWORD)))
+        mvc.perform(get("/intermediari/99999999999").with(httpBasic("senza-diritto-404", PASSWORD)))
                 .andExpect(status().isForbidden());
     }
 }

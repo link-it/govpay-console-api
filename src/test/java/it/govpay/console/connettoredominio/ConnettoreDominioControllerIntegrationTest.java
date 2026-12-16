@@ -238,7 +238,8 @@ class ConnettoreDominioControllerIntegrationTest {
         String etag = currentEtag("secim");
         String body = """
                 {"abilitato":true,"codiceCliente":"CL01","codiceIstituto":"IST9","tipoConnettore":"EMAIL",
-                 "versioneCsv":"7.0","intervalloCreazioneTracciato":12}""";
+                 "versioneCsv":"7.0","intervalloCreazioneTracciato":12,"emailIndirizzi":["a@b.it"],"emailAllegato":true,
+                 "tipiPendenza":["*"]}""";
         mvc.perform(put("/domini/" + ID_DOMINIO + "/connettori/secim")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -258,8 +259,8 @@ class ConnettoreDominioControllerIntegrationTest {
         String body = """
                 {"abilitato":true,"tipoConnettore":"REST","versioneZip":"7.0","url":"https://rest.ec",
                  "versioneApi":"REST v1","contenuti":["SINTESI_PAGAMENTI","RPP"],
-                 "auth":{"tipoAutenticazione":"OAUTH2","clientId":"cid","scope":"sc","urlTokenEndpoint":"https://t"},
-                 "intervalloCreazioneTracciato":6}""";
+                 "auth":{"tipoAutenticazione":"OAUTH2","clientId":"cid","scope":"sc","urlTokenEndpoint":"https://t.example.org"},
+                 "intervalloCreazioneTracciato":6,"tipiPendenza":["*"]}""";
         mvc.perform(put("/domini/" + ID_DOMINIO + "/connettori/govpay")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -301,7 +302,8 @@ class ConnettoreDominioControllerIntegrationTest {
         String etag = currentEtag("hypersic-apk");
         String body = """
                 {"abilitato":true,"tipoConnettore":"EMAIL","versioneCsv":"2.0",
-                 "emailIndirizzi":["h@x.it"],"emailSubject":"esiti","intervalloCreazioneTracciato":48}""";
+                 "emailIndirizzi":["h@x.it"],"emailSubject":"esiti","intervalloCreazioneTracciato":48,
+                 "emailAllegato":true,"tipiPendenza":["*"]}""";
         mvc.perform(put("/domini/" + ID_DOMINIO + "/connettori/hypersic-apk")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -318,7 +320,8 @@ class ConnettoreDominioControllerIntegrationTest {
     void replaceMaggioliCreatesJppaConfigAndReadsAbilitatoFromIt() throws Exception {
         String etag = currentEtag("maggioli-jppa");
         String body = """
-                {"abilitato":true,"inviaTracciatoEsito":true,"url":"https://jppa.ec",
+                {"abilitato":true,"inviaTracciatoEsito":true,"url":"https://jppa.ec","fileSystemPath":"/tmp/jppa",
+                 "emailIndirizzi":["a@b.it"],"emailAllegato":true,
                  "auth":{"tipoAutenticazione":"HTTPBASIC","username":"u"}}""";
         mvc.perform(put("/domini/" + ID_DOMINIO + "/connettori/maggioli-jppa")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", etag)
@@ -349,7 +352,7 @@ class ConnettoreDominioControllerIntegrationTest {
 
         String etag = currentEtag("maggioli-jppa");
         String body = """
-                {"abilitato":true,"url":"https://jppa.ec","auth":{"tipoAutenticazione":"NONE"}}""";
+                {"abilitato":true,"url":"https://jppa.ec","auth":{"tipoAutenticazione":"HTTPBASIC","username":"u"}}""";
         mvc.perform(put("/domini/" + ID_DOMINIO + "/connettori/maggioli-jppa")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -419,7 +422,8 @@ class ConnettoreDominioControllerIntegrationTest {
     @Test
     void replaceWithoutIfMatchReturns428() throws Exception {
         String body = """
-                {"abilitato":true,"tipoConnettore":"EMAIL","intervalloCreazioneTracciato":24}""";
+                {"abilitato":true,"tipoConnettore":"EMAIL","intervalloCreazioneTracciato":24,"versioneCsv":"1.0",
+                 "codiceIPA":"IPA1","emailIndirizzi":["a@b.it"],"emailAllegato":true,"tipiPendenza":["*"]}""";
         mvc.perform(put("/domini/" + ID_DOMINIO + "/connettori/mypivot")
                         .with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -429,7 +433,8 @@ class ConnettoreDominioControllerIntegrationTest {
     @Test
     void replaceWithWrongIfMatchReturns412() throws Exception {
         String body = """
-                {"abilitato":true,"tipoConnettore":"EMAIL","intervalloCreazioneTracciato":24}""";
+                {"abilitato":true,"tipoConnettore":"EMAIL","intervalloCreazioneTracciato":24,"versioneCsv":"1.0",
+                 "codiceIPA":"IPA1","emailIndirizzi":["a@b.it"],"emailAllegato":true,"tipiPendenza":["*"]}""";
         mvc.perform(put("/domini/" + ID_DOMINIO + "/connettori/mypivot")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", "\"deadbeef\"")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -437,11 +442,28 @@ class ConnettoreDominioControllerIntegrationTest {
     }
 
     @Test
+    void replaceConEmailNonValidaReturns400SenzaScrivere() throws Exception {
+        long before = countAudit(ConnettoreDominioService.AZIONE_AUDIT_MODIFICA);
+        String etag = currentEtag("mypivot");
+        String body = """
+                {"abilitato":true,"tipoConnettore":"EMAIL","intervalloCreazioneTracciato":24,"versioneCsv":"1.0",
+                 "codiceIPA":"IPA1","emailIndirizzi":["non-una-mail"],"emailAllegato":true,"tipiPendenza":["*"]}""";
+        mvc.perform(put("/domini/" + ID_DOMINIO + "/connettori/mypivot")
+                        .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", etag)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType("application/problem+json"))
+                .andExpect(jsonPath("$.errors[0].field", is("emailIndirizzi[0]")));
+        assertThat(countAudit(ConnettoreDominioService.AZIONE_AUDIT_MODIFICA)).isEqualTo(before);
+    }
+
+    @Test
     void replaceWritesAudit() throws Exception {
         long before = countAudit(ConnettoreDominioService.AZIONE_AUDIT_MODIFICA);
         String etag = currentEtag("mypivot");
         String body = """
-                {"abilitato":true,"tipoConnettore":"EMAIL","intervalloCreazioneTracciato":24}""";
+                {"abilitato":true,"tipoConnettore":"EMAIL","intervalloCreazioneTracciato":24,"versioneCsv":"1.0",
+                 "codiceIPA":"IPA1","emailIndirizzi":["a@b.it"],"emailAllegato":true,"tipiPendenza":["*"]}""";
         mvc.perform(put("/domini/" + ID_DOMINIO + "/connettori/mypivot")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -458,8 +480,8 @@ class ConnettoreDominioControllerIntegrationTest {
         });
         String etag = currentEtag("govpay");
         String bodyReq = """
-                {"abilitato":true,"tipoConnettore":"REST","url":"https://x","auth":{"tipoAutenticazione":"NONE"},
-                 "intervalloCreazioneTracciato":6}""";
+                {"abilitato":true,"tipoConnettore":"REST","url":"https://x.example.org","auth":{"tipoAutenticazione":"NONE"},
+                 "intervalloCreazioneTracciato":6,"versioneApi":"REST v1","contenuti":["RPP"],"tipiPendenza":["*"]}""";
         mvc.perform(put("/domini/" + ID_DOMINIO + "/connettori/govpay")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(bodyReq))

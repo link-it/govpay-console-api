@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -70,6 +71,26 @@ class ProblemExceptionHandlerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(PROBLEM_JSON))
                 .andExpect(jsonPath("$.status", is(404)));
+    }
+
+    @Test
+    void unsupportedMethodReturns405WithAllow() throws Exception {
+        mockMvc.perform(post("/_test-problem/not-found"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().contentType(PROBLEM_JSON))
+                .andExpect(header().string("Allow", org.hamcrest.Matchers.containsString("GET")))
+                .andExpect(jsonPath("$.status", is(405)))
+                .andExpect(jsonPath("$.title", is("Method Not Allowed")))
+                .andExpect(jsonPath("$.instance", is("/_test-problem/not-found")));
+    }
+
+    @Test
+    void getOnWriteOnlyEndpointReturns405() throws Exception {
+        mockMvc.perform(get("/impostazioni/mail/server/password"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().contentType(PROBLEM_JSON))
+                .andExpect(header().string("Allow", org.hamcrest.Matchers.containsString("PUT")))
+                .andExpect(jsonPath("$.status", is(405)));
     }
 
     @Test

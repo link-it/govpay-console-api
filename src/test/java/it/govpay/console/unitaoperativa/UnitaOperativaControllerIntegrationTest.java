@@ -294,6 +294,26 @@ class UnitaOperativaControllerIntegrationTest {
     // --- Create ---
 
     @Test
+    void createWithEmailNonValidaReturns400() throws Exception {
+        String body = """
+                {"idUnitaOperativa":"UO-MAIL","ragioneSociale":"Ufficio","abilitato":true,"email":"non-una-mail"}""";
+        mvc.perform(post("/domini/" + ID_DOMINIO + "/unitaOperative").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("email")));
+    }
+
+    @Test
+    void createWithPecNonValidaReturns400() throws Exception {
+        String body = """
+                {"idUnitaOperativa":"UO-PEC","ragioneSociale":"Ufficio","abilitato":true,"pec":"pec@"}""";
+        mvc.perform(post("/domini/" + ID_DOMINIO + "/unitaOperative").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("pec")));
+    }
+
+    @Test
     void createReturns201AndPersists() throws Exception {
         String body = """
                 {"idUnitaOperativa":"UO-NEW","ragioneSociale":"Ufficio Nuovo","abilitato":true,

@@ -277,7 +277,7 @@ class EntrataControllerIntegrationTest {
     @Test
     void createDuplicateReturns409() throws Exception {
         String body = """
-                {"idEntrata":"IMU","descrizione":"Dup","tipoContabilita":"SIOPE","codiceContabilita":"1"}""";
+                {"idEntrata":"IMU","descrizione":"Dup","tipoContabilita":"SIOPE","codiceContabilita":"100"}""";
         mvc.perform(post("/entrate").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict())
@@ -285,9 +285,58 @@ class EntrataControllerIntegrationTest {
     }
 
     @Test
+    void createWithIdEntrataFuoriPatternReturns400() throws Exception {
+        String body = """
+                {"idEntrata":"<scrIpt>alert(1);</scRipt>","descrizione":"Xss","tipoContabilita":"SIOPE","codiceContabilita":"100"}""";
+        mvc.perform(post("/entrate").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType("application/problem+json"))
+                .andExpect(jsonPath("$.errors[0].field", is("idEntrata")));
+    }
+
+    @Test
+    void createWithIdEntrataOltre35CaratteriReturns400() throws Exception {
+        String body = """
+                {"idEntrata":"%s","descrizione":"Lungo","tipoContabilita":"SIOPE","codiceContabilita":"100"}"""
+                .formatted("A".repeat(36));
+        mvc.perform(post("/entrate").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("idEntrata")));
+    }
+
+    @Test
+    void getWithIdEntrataFuoriPatternReturns400() throws Exception {
+        mvc.perform(get("/entrate/{id}", "A".repeat(36)).with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType("application/problem+json"));
+    }
+
+    @Test
+    void createWithCodiceContabilitaTroppoCortoReturns400() throws Exception {
+        String body = """
+                {"idEntrata":"CORTO","descrizione":"X","tipoContabilita":"SIOPE","codiceContabilita":"12"}""";
+        mvc.perform(post("/entrate").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("codiceContabilita")));
+    }
+
+    @Test
+    void createWithCodiceContabilitaConSpaziReturns400() throws Exception {
+        String body = """
+                {"idEntrata":"SPAZI","descrizione":"X","tipoContabilita":"SIOPE","codiceContabilita":"100 200"}""";
+        mvc.perform(post("/entrate").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("codiceContabilita")));
+    }
+
+    @Test
     void createWithMissingFieldReturns400() throws Exception {
         String body = """
-                {"idEntrata":"COSAP","tipoContabilita":"SIOPE","codiceContabilita":"1"}""";
+                {"idEntrata":"COSAP","tipoContabilita":"SIOPE","codiceContabilita":"100"}""";
         mvc.perform(post("/entrate").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
@@ -298,7 +347,7 @@ class EntrataControllerIntegrationTest {
     void createWritesAudit() throws Exception {
         long before = countAudit("ENTRATA_CREATE");
         String body = """
-                {"idEntrata":"AUD","descrizione":"Aud","tipoContabilita":"ALTRO","codiceContabilita":"1"}""";
+                {"idEntrata":"AUD","descrizione":"Aud","tipoContabilita":"ALTRO","codiceContabilita":"100"}""";
         mvc.perform(post("/entrate").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated());
@@ -326,7 +375,7 @@ class EntrataControllerIntegrationTest {
     @Test
     void replaceWithWrongIfMatchReturns412() throws Exception {
         String body = """
-                {"descrizione":"X","tipoContabilita":"SIOPE","codiceContabilita":"1"}""";
+                {"descrizione":"X","tipoContabilita":"SIOPE","codiceContabilita":"100"}""";
         mvc.perform(put("/entrate/IMU").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", "\"deadbeef\"")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -337,7 +386,7 @@ class EntrataControllerIntegrationTest {
     @Test
     void replaceWithoutIfMatchReturns428() throws Exception {
         String body = """
-                {"descrizione":"X","tipoContabilita":"SIOPE","codiceContabilita":"1"}""";
+                {"descrizione":"X","tipoContabilita":"SIOPE","codiceContabilita":"100"}""";
         mvc.perform(put("/entrate/IMU").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isPreconditionRequired())
@@ -347,7 +396,7 @@ class EntrataControllerIntegrationTest {
     @Test
     void replaceUnknownReturns404() throws Exception {
         String body = """
-                {"descrizione":"X","tipoContabilita":"SIOPE","codiceContabilita":"1"}""";
+                {"descrizione":"X","tipoContabilita":"SIOPE","codiceContabilita":"100"}""";
         mvc.perform(put("/entrate/NOPE").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", "*")
                         .contentType(MediaType.APPLICATION_JSON).content(body))

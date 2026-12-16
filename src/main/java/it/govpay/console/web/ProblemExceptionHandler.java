@@ -6,11 +6,14 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +21,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -126,6 +130,26 @@ public class ProblemExceptionHandler {
     @ExceptionHandler({ NoResourceFoundException.class, NoHandlerFoundException.class, NotFoundException.class })
     public ResponseEntity<Problem> handleNotFound(Exception ex, HttpServletRequest request) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), request, null, ex);
+    }
+
+    /**
+     * Metodo HTTP non previsto per la risorsa (es. GET su un endpoint di
+     * sola scrittura come {@code .../credenziali}): 405 con l'header
+     * {@code Allow}, invece del 500 del gestore generico.
+     */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Problem> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex,
+                                                            HttpServletRequest request) {
+        HttpHeaders headers = new HttpHeaders();
+        Set<HttpMethod> ammessi = ex.getSupportedHttpMethods();
+        if (ammessi != null) {
+            headers.setAllow(ammessi);
+        }
+        String detail = "Metodo " + ex.getMethod() + " non supportato per la risorsa"
+                + (ex.getSupportedMethods() != null
+                        ? ": metodi ammessi " + String.join(", ", ex.getSupportedMethods()) + "."
+                        : ".");
+        return build(HttpStatus.METHOD_NOT_ALLOWED, detail, request, null, ex, headers);
     }
 
     @ExceptionHandler({ OptimisticLockException.class, IfMatchMismatchException.class })
@@ -345,6 +369,15 @@ public class ProblemExceptionHandler {
                                           HttpServletRequest request,
                                           List<ProblemErrorsInner> errors,
                                           Exception ex) {
+        return build(status, detail, request, errors, ex, null);
+    }
+
+    private ResponseEntity<Problem> build(HttpStatus status,
+                                          String detail,
+                                          HttpServletRequest request,
+                                          List<ProblemErrorsInner> errors,
+                                          Exception ex,
+                                          HttpHeaders headers) {
         Problem problem = new Problem(status.value())
                 .title(status.getReasonPhrase())
                 .detail(detail)
@@ -353,7 +386,11 @@ public class ProblemExceptionHandler {
             problem.setErrors(errors);
         }
         logException(status, request, ex);
-        return ResponseEntity.status(status).contentType(PROBLEM_JSON).body(problem);
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(status);
+        if (headers != null) {
+            response.headers(headers);
+        }
+        return response.contentType(PROBLEM_JSON).body(problem);
     }
 
     private void logException(HttpStatus status, HttpServletRequest request, Exception ex) {

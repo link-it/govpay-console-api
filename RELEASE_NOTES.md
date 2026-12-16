@@ -1,5 +1,24 @@
 # Release Notes
 
+## 1.0.1 — 2026-12-16
+
+Versione correttiva per la linea GovPay 3.10: risolve le segnalazioni della scansione ZAP e allinea alle regole del core (API Backoffice) le validazioni di anagrafiche e connettori.
+
+### Correzioni — segnalazioni ZAP (#178)
+- Un metodo HTTP non supportato (es. GET su `.../credenziali` o `.../password`) risponde 405 `application/problem+json` con l'header `Allow` invece di 500.
+- `idEntrata` e `idRuolo` validati con i pattern del core: un valore come `<script>` viene rifiutato con 400 invece di essere salvato.
+- `idIntermediario` (11 cifre) e `idStazione` (`<idIntermediario>_<2 cifre>`) con i pattern del core, in creazione, nelle rappresentazioni e nei parametri di percorso.
+
+### Correzioni — validazioni allineate al core (#182)
+- Identificativi: `idTipoPendenza` in creazione e nel percorso, `idEntrata` e `idRuolo` anche nel percorso, `inoltro` dei portali del tipo pendenza, `idStazione` del dominio.
+- Campi di anagrafica: `codiceContabilita` (da 3 a 138 caratteri senza spazi), `email` e `pec` di domini e unita' operative, `bic` del conto di accredito, `apiKey` App IO fino a 35 caratteri. `codificaIUV` del tipo pendenza ammette 4 cifre come il core. Le regole valgono anche per i PATCH.
+- Connettori di intermediario, dominio e applicazione: URL nel formato del core, campi obbligatori quando il connettore e' abilitato (secondo il tipo: email, file system, REST), indirizzi email, tipi pendenza, campi dell'autenticazione, lunghezza delle credenziali. Gli errori rispondono 400 con il campo.
+
+### Compatibilita'
+- Nessun cambio di Java, Spring Boot (parent govpay-bom 2.0.6), govpay-common 2.0.5 e govpay-common-auth 1.0.3.
+- Richieste che prima venivano accettate ora rispondono 400: identificativi fuori dai pattern del core, keystore e truststore dei connettori diversi da `JKS` (come il core, `PKCS12` non e' piu' accettato), URL con host di un solo carattere, connettori abilitati con configurazione incompleta.
+- I dati gia' salvati non cambiano: quelli creati dal core rispettano gia' queste regole.
+
 ## 1.0.0 — 2026-12-11
 
 Prima versione stabile di GovPay Console API, le API REST di backend della console di gestione ([govpay-console](https://github.com/link-it/govpay-console)) per la linea GovPay 3.10. Sostituisce le API Backoffice del core (#2) e lavora direttamente sul database di GovPay.

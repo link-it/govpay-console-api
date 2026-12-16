@@ -21,6 +21,7 @@ import it.govpay.console.web.PreconditionRequiredException;
 import it.govpay.console.web.RepresentationEtag;
 import jakarta.servlet.http.HttpServletRequest;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 @Service
@@ -72,8 +73,11 @@ public class ConnettoreService {
         String cod = canale.codConnettore(intermediario);
         checkIfMatch(ifMatch, toDto(readConfig(cod), canale, dtoClass));
 
+        JsonNode dtoNode = objectMapper.valueToTree(dto);
+        ConnettoreValidator.validaIntermediario(dtoNode, canale);
+
         cod = ensureCodConnettore(intermediario, canale, cod);
-        Map<String, String> desired = mapper.toConfigMap(objectMapper.valueToTree(dto), canale);
+        Map<String, String> desired = mapper.toConfigMap(dtoNode, canale);
         store.upsert(cod, desired, ConnettoreProprietaKeys.CONFIG_KEYS);
 
         audit(AZIONE_AUDIT_MODIFICA, intermediario, canale, request);
@@ -89,9 +93,11 @@ public class ConnettoreService {
                                                ConnettoreCredenziali credenziali, HttpServletRequest request) {
         aclAuthorizer.requireScrittura(AclServizio.ANAGRAFICA_PAGO_PA);
         Intermediario intermediario = loadIntermediario(idIntermediario);
+        JsonNode credNode = objectMapper.valueToTree(credenziali);
+        ConnettoreValidator.validaCredenziali(credNode);
         String cod = ensureCodConnettore(intermediario, canale, canale.codConnettore(intermediario));
 
-        Map<String, String> desired = mapper.toCredenzialiMap(objectMapper.valueToTree(credenziali));
+        Map<String, String> desired = mapper.toCredenzialiMap(credNode);
         store.upsert(cod, desired, ConnettoreProprietaKeys.CREDENTIAL_KEYS);
 
         audit(AZIONE_AUDIT_CREDENZIALI, intermediario, canale, request);

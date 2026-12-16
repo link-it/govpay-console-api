@@ -250,6 +250,23 @@ class RuoloControllerIntegrationTest {
     }
 
     @Test
+    void createWithIdRuoloFuoriPatternReturns400() throws Exception {
+        String body = """
+                {"idRuolo":"<scrIpt>alert(1);</scRipt>","acl":[{"servizio":"Pendenze","autorizzazioni":["R"]}]}""";
+        mvc.perform(post("/ruoli").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("idRuolo")));
+    }
+
+    @Test
+    void getWithIdRuoloFuoriPatternReturns400() throws Exception {
+        mvc.perform(get("/ruoli/{id}", "RUOLO 1").with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType("application/problem+json"));
+    }
+
+    @Test
     void createWithEmptyAclReturns400() throws Exception {
         String body = """
                 {"idRuolo":"VUOTO","acl":[]}""";

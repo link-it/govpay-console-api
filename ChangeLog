@@ -1,3 +1,63 @@
+2026-12-16  Giuliano Pintori <pintori@link.it>
+
+	* [Release] Avanzata la versione del progetto da 1.0.1-SNAPSHOT a 1.0.1.
+	File aggiornati: pom.xml, ChangeLog, RELEASE_NOTES.md.
+
+	* [Sonar] Escluso .github dall'analisi Sonar (sonar.exclusions nel pom):
+	gli script della pipeline non fanno parte del prodotto, come in
+	govpay-rt-batch e govpay-fdr-batch.
+
+	* [Release] Avanzata la versione del progetto da 1.0.0 a 1.0.1-SNAPSHOT
+	per lo sviluppo successivo al rilascio della 1.0.0.
+
+	* [Qualita'] #182 Segnalazioni Sonar sulle modifiche dalla 1.0.0:
+	controllo EMAIL di ConnettoreValidator senza gruppi ripetuti nella regex
+	(niente backtracking ne' stack overflow su indirizzi molto lunghi, stessi
+	valori ammessi di PATTERN_EMAIL), tolta la / ripetuta nella classe della regex URL, costanti per
+	i nomi dei campi ripetuti, header Allow del 405 senza doppia lettura.
+
+	* [Validazione] #182 Connettori di intermediario, dominio e applicazione
+	validati con le regole del core (ConnettoreValidator): URL nel formato
+	del core, campi obbligatori se abilitato e secondo il tipo (email, file
+	system, REST), indirizzi email, tipi pendenza, intervallo di creazione
+	del tracciato, lunghezze, campi dell'autenticazione (keystore solo JKS,
+	protocolli SSL del core). Le credenziali restano su un endpoint a parte:
+	se ne controlla solo la lunghezza.
+
+	* [Validazione] #182 Campi di anagrafica con le regole del core:
+	codiceContabilita (PATTERN_COD_CONTABILITA), email e pec di dominio e
+	unita' operativa (PATTERN_EMAIL), bic del conto di accredito
+	(PATTERN_BIC), apiKey App IO del tipo pendenza per dominio fino a 35
+	caratteri; codificaIUV del tipo pendenza ammette 4 cifre come il core.
+	Le regole valgono anche per i PATCH.
+
+	* [Validazione] #182 Identificativi con i pattern del core: idTipoPendenza
+	(PATTERN_ID_TIPO_VERSAMENTO) in creazione e nel percorso; idEntrata e
+	idRuolo anche nel percorso; inoltro dei portali del tipo pendenza col
+	pattern di idA2A; idStazione del dominio col pattern della stazione.
+
+	* [Sicurezza] #178 idStazione con il pattern del core
+	(PATTERN_ID_STAZIONE, 11 cifre, _ e 2 cifre) invece di lettere, cifre,
+	- e _ fino a 35 caratteri: in creazione, nelle rappresentazioni e nel
+	parametro di percorso. Prima erano accettati applicationCode di una o
+	tre cifre (es. _1, _001), che il core rifiuta.
+
+2026-12-15  Giuliano Pintori <pintori@link.it>
+
+	* [Sicurezza] #178 idIntermediario con il pattern del core
+	(PATTERN_ID_INTERMEDIARIO, 11 cifre) invece di lettere, cifre, - e _
+	fino a 35 caratteri: in creazione, nelle rappresentazioni e nel
+	parametro di percorso /intermediari/{idIntermediario}.
+
+	* [Sicurezza] #178 Segnalazioni ZAP: un metodo HTTP non supportato
+	(es. GET su .../credenziali o .../password, che accettano solo PUT)
+	risponde 405 application/problem+json con l'header Allow invece di 500.
+
+	* [Sicurezza] #178 idEntrata (POST /entrate, POST /domini/{idDominio}/entrate)
+	e idRuolo (POST /ruoli) validati con i pattern del core
+	(PATTERN_ID_ENTRATA, PATTERN_ID_RUOLO): un valore come <script> viene
+	rifiutato con 400 invece di essere salvato.
+
 2026-12-13  Giuliano Pintori <pintori@link.it>
 
 	* [Build] Job build: anche le versioni del plugin OWASP e del progetto si
