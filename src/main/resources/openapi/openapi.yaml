@@ -10213,7 +10213,7 @@ components:
           maxLength: 255
         ksType:
           type: string
-          description: Tipo del keystore (es. JKS, PKCS12).
+          description: Tipo del keystore (come nel core, solo `JKS`).
           maxLength: 255
         tsLocation:
           type: string
@@ -10221,7 +10221,7 @@ components:
           maxLength: 255
         tsType:
           type: string
-          description: Tipo del truststore (es. JKS, PKCS12).
+          description: Tipo del truststore (come nel core, solo `JKS`).
           maxLength: 255
         sslType:
           type: string

@@ -18,6 +18,7 @@ import it.govpay.console.security.AclAuthorizer;
 import it.govpay.console.security.CurrentOperatorService;
 import it.govpay.console.security.OperatoreCorrente;
 import it.govpay.console.model.ConnettoreIntegrazioneApplicazione.TipoAutenticazioneEnum;
+import it.govpay.console.connettore.ConnettoreValidator;
 import it.govpay.console.web.IfMatchMismatchException;
 import it.govpay.console.web.NotFoundException;
 import it.govpay.console.web.PreconditionRequiredException;
@@ -82,6 +83,7 @@ public class ConnettoreIntegrazioneService {
         Applicazione app = load(idA2A);
         checkIfMatch(ifMatch, mapper.toDto(readConfig(app.getCodConnettoreIntegrazione())));
         validate(body);
+        ConnettoreValidator.validaIntegrazione(objectMapper.valueToTree(body));
 
         String cod = ensureCodConnettore(app);
         store.upsert(cod, mapper.toConfigMap(body), ConnettoreIntegrazioneMapper.CONFIG_KEYS);
@@ -99,6 +101,7 @@ public class ConnettoreIntegrazioneService {
                                                HttpServletRequest request) {
         aclAuthorizer.requireScrittura(AclServizio.ANAGRAFICA_APPLICAZIONI);
         Applicazione app = load(idA2A);
+        ConnettoreValidator.validaCredenziali(objectMapper.valueToTree(credenziali));
         String cod = ensureCodConnettore(app);
         store.upsert(cod, mapper.toCredenzialiMap(credenziali), ConnettoreIntegrazioneMapper.CREDENTIAL_KEYS);
 
