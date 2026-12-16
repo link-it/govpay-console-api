@@ -9707,7 +9707,7 @@ components:
           maxLength: 255
         ksType:
           type: string
-          description: Tipo del keystore (es. JKS, PKCS12).
+          description: Tipo del keystore (come nel core, solo `JKS`).
           maxLength: 255
         tsLocation:
           type: string
@@ -9715,7 +9715,7 @@ components:
           maxLength: 255
         tsType:
           type: string
-          description: Tipo del truststore (es. JKS, PKCS12).
+          description: Tipo del truststore (come nel core, solo `JKS`).
           maxLength: 255
         sslType:
           type: string
@@ -9769,7 +9769,7 @@ components:
         codiceContabilita:
           type: string
           description: Codifica del capitolo di bilancio.
-          maxLength: 255
+          pattern: '^\S{3,138}$'
 
     EntrataCreate:
       type: object
@@ -9793,7 +9793,7 @@ components:
           $ref: '#/components/schemas/TipoContabilita'
         codiceContabilita:
           type: string
-          maxLength: 255
+          pattern: '^\S{3,138}$'
 
     EntrataReplace:
       type: object
@@ -9810,7 +9810,7 @@ components:
           $ref: '#/components/schemas/TipoContabilita'
         codiceContabilita:
           type: string
-          maxLength: 255
+          pattern: '^\S{3,138}$'
 
     EntrataDominioSummary:
       type: object
@@ -9855,7 +9855,7 @@ components:
         codiceContabilita:
           type: string
           description: Codifica del capitolo di bilancio specifica del dominio.
-          maxLength: 255
+          pattern: '^\S{3,138}$'
         tipoEntrata:
           description: Riferimento all'entrata globale associata (sola lettura).
           readOnly: true
@@ -9887,7 +9887,7 @@ components:
           $ref: '#/components/schemas/TipoContabilita'
         codiceContabilita:
           type: string
-          maxLength: 255
+          pattern: '^\S{3,138}$'
 
     EntrataDominioReplace:
       type: object
@@ -9907,7 +9907,7 @@ components:
           $ref: '#/components/schemas/TipoContabilita'
         codiceContabilita:
           type: string
-          maxLength: 255
+          pattern: '^\S{3,138}$'
 
     TipoTemplateTrasformazione:
       type: string
@@ -9979,7 +9979,7 @@ components:
         inoltro:
           type: string
           description: Identificativo dell'applicazione verso cui inoltrare la pendenza.
-          maxLength: 35
+          pattern: '^[a-zA-Z0-9\-_]{1,35}$'
 
     TipoPendenzaPortalePagamento:
       type: object
@@ -9999,7 +9999,7 @@ components:
         inoltro:
           type: string
           description: Identificativo dell'applicazione verso cui inoltrare la pendenza.
-          maxLength: 35
+          pattern: '^[a-zA-Z0-9\-_]{1,35}$'
 
     TipoPendenzaPromemoriaScadenza:
       type: object
@@ -10167,7 +10167,7 @@ components:
         codificaIUV:
           type: string
           description: Cifra identificativa negli IUV.
-          pattern: '^[0-9]{1,3}$'
+          pattern: '^[0-9]{1,4}$'
         pagaTerzi:
           type: boolean
           default: false
@@ -10198,13 +10198,13 @@ components:
         idTipoPendenza:
           type: string
           description: Codice identificativo della tipologia di pendenza.
-          maxLength: 35
+          pattern: '^[a-zA-Z0-9\-_\.]{1,35}$'
         descrizione:
           type: string
           maxLength: 255
         codificaIUV:
           type: string
-          pattern: '^[0-9]{1,3}$'
+          pattern: '^[0-9]{1,4}$'
         pagaTerzi:
           type: boolean
           default: false
@@ -10240,7 +10240,7 @@ components:
           maxLength: 255
         codificaIUV:
           type: string
-          pattern: '^[0-9]{1,3}$'
+          pattern: '^[0-9]{1,4}$'
         pagaTerzi:
           type: boolean
         abilitato:
@@ -10273,7 +10273,7 @@ components:
         apiKey:
           type: string
           description: API key del servizio App IO del dominio.
-          maxLength: 255
+          maxLength: 35
 
     TipoPendenzaDominioSummary:
       type: object
@@ -10303,7 +10303,7 @@ components:
           maxLength: 35
         codificaIUV:
           type: string
-          pattern: '^[0-9]{1,3}$'
+          pattern: '^[0-9]{1,4}$'
         pagaTerzi:
           type: boolean
         abilitato:
@@ -10335,10 +10335,10 @@ components:
         idTipoPendenza:
           type: string
           description: Codice del tipo pendenza globale da associare. Deve esistere.
-          maxLength: 35
+          pattern: '^[a-zA-Z0-9\-_\.]{1,35}$'
         codificaIUV:
           type: string
-          pattern: '^[0-9]{1,3}$'
+          pattern: '^[0-9]{1,4}$'
         pagaTerzi:
           type: boolean
           default: false
@@ -10364,7 +10364,7 @@ components:
       properties:
         codificaIUV:
           type: string
-          pattern: '^[0-9]{1,3}$'
+          pattern: '^[0-9]{1,4}$'
         pagaTerzi:
           type: boolean
           default: false
@@ -10454,9 +10454,11 @@ components:
         email:
           type: string
           maxLength: 255
+          pattern: '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*$'
         pec:
           type: string
           maxLength: 255
+          pattern: '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*$'
         tel:
           type: string
           maxLength: 255
@@ -10536,7 +10538,7 @@ components:
           pattern: '^[0-9]{13}$'
         idStazione:
           type: string
-          maxLength: 35
+          pattern: '^[0-9]{11}_[0-9]{2}$'
         indirizzo:
           type: string
           maxLength: 70
@@ -10559,9 +10561,11 @@ components:
         email:
           type: string
           maxLength: 255
+          pattern: '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*$'
         pec:
           type: string
           maxLength: 255
+          pattern: '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*$'
         tel:
           type: string
           maxLength: 255
@@ -10627,7 +10631,7 @@ components:
           pattern: '^[0-9]{13}$'
         idStazione:
           type: string
-          maxLength: 35
+          pattern: '^[0-9]{11}_[0-9]{2}$'
         indirizzo:
           type: string
           maxLength: 70
@@ -10650,9 +10654,11 @@ components:
         email:
           type: string
           maxLength: 255
+          pattern: '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*$'
         pec:
           type: string
           maxLength: 255
+          pattern: '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*$'
         tel:
           type: string
           maxLength: 255
@@ -10831,9 +10837,11 @@ components:
         email:
           type: string
           maxLength: 255
+          pattern: '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*$'
         pec:
           type: string
           maxLength: 255
+          pattern: '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*$'
         tel:
           type: string
           maxLength: 255
@@ -10886,9 +10894,11 @@ components:
         email:
           type: string
           maxLength: 255
+          pattern: '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*$'
         pec:
           type: string
           maxLength: 255
+          pattern: '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*$'
         tel:
           type: string
           maxLength: 255
@@ -10936,9 +10946,11 @@ components:
         email:
           type: string
           maxLength: 255
+          pattern: '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*$'
         pec:
           type: string
           maxLength: 255
+          pattern: '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*$'
         tel:
           type: string
           maxLength: 255
@@ -10983,6 +10995,7 @@ components:
         bic:
           type: string
           maxLength: 255
+          pattern: '^([a-zA-Z]{4})([a-zA-Z]{2})(([2-9a-zA-Z]{1})([0-9a-np-zA-NP-Z]{1}))((([0-9a-wy-zA-WY-Z]{1})([0-9a-zA-Z]{2}))|([xX]{3})|)$'
         postale:
           type: boolean
         abilitato:
@@ -11012,6 +11025,7 @@ components:
         bic:
           type: string
           maxLength: 255
+          pattern: '^([a-zA-Z]{4})([a-zA-Z]{2})(([2-9a-zA-Z]{1})([0-9a-np-zA-NP-Z]{1}))((([0-9a-wy-zA-WY-Z]{1})([0-9a-zA-Z]{2}))|([xX]{3})|)$'
         postale:
           type: boolean
         abilitato:
@@ -11036,6 +11050,7 @@ components:
         bic:
           type: string
           maxLength: 255
+          pattern: '^([a-zA-Z]{4})([a-zA-Z]{2})(([2-9a-zA-Z]{1})([0-9a-np-zA-NP-Z]{1}))((([0-9a-wy-zA-WY-Z]{1})([0-9a-zA-Z]{2}))|([xX]{3})|)$'
         postale:
           type: boolean
         abilitato:
@@ -14108,7 +14123,7 @@ components:
       description: Codice identificativo della tipologia di entrata.
       schema:
         type: string
-        maxLength: 255
+        pattern: '^[a-zA-Z0-9\-_\.]{1,35}$'
 
     IdEntrataFilter:
       name: idEntrata
@@ -14133,7 +14148,7 @@ components:
       description: Codice identificativo della tipologia di pendenza.
       schema:
         type: string
-        maxLength: 35
+        pattern: '^[a-zA-Z0-9\-_\.]{1,35}$'
 
     IdTipoPendenzaFilter:
       name: idTipoPendenza
@@ -14320,7 +14335,7 @@ components:
       description: Identificativo del ruolo.
       schema:
         type: string
-        maxLength: 255
+        pattern: '^[a-zA-Z0-9\-_]{1,255}$'
 
     IdRuoloFilter:
       name: idRuolo
