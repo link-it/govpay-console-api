@@ -1,5 +1,8 @@
 2026-12-16  Giuliano Pintori <pintori@link.it>
 
+	* [Release] Avanzata la versione del progetto da 1.0.1-SNAPSHOT a 1.0.1.
+	File aggiornati: pom.xml, ChangeLog, RELEASE_NOTES.md.
+
 	* [Sonar] Escluso .github dall'analisi Sonar (sonar.exclusions nel pom):
 	gli script della pipeline non fanno parte del prodotto, come in
 	govpay-rt-batch e govpay-fdr-batch.
