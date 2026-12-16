@@ -516,6 +516,33 @@ class TipoPendenzaControllerIntegrationTest {
     }
 
     @Test
+    void createWithIdTipoPendenzaFuoriPatternReturns400() throws Exception {
+        String body = """
+                {"idTipoPendenza":"<scrIpt>alert(1);</scRipt>","descrizione":"Xss"}""";
+        mvc.perform(post("/tipiPendenza").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("idTipoPendenza")));
+    }
+
+    @Test
+    void createWithInoltroFuoriPatternReturns400() throws Exception {
+        String body = """
+                {"idTipoPendenza":"INOLTRO","descrizione":"X","portaleBackoffice":{"abilitato":true,"inoltro":"APP 1"}}""";
+        mvc.perform(post("/tipiPendenza").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("portaleBackoffice.inoltro")));
+    }
+
+    @Test
+    void getWithIdTipoPendenzaFuoriPatternReturns400() throws Exception {
+        mvc.perform(get("/tipiPendenza/{id}", "A".repeat(36)).with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType("application/problem+json"));
+    }
+
+    @Test
     void createInvalidCodificaIuvReturns400() throws Exception {
         String body = """
                 {"idTipoPendenza":"BADIUV","descrizione":"X","codificaIUV":"ABCD"}""";
