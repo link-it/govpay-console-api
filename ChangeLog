@@ -1,5 +1,10 @@
 2026-12-15  Giuliano Pintori <pintori@link.it>
 
+	* [Sicurezza] #178 idIntermediario con il pattern del core
+	(PATTERN_ID_INTERMEDIARIO, 11 cifre) invece di lettere, cifre, - e _
+	fino a 35 caratteri: in creazione, nelle rappresentazioni e nel
+	parametro di percorso /intermediari/{idIntermediario}.
+
 	* [Sicurezza] #178 Segnalazioni ZAP: un metodo HTTP non supportato
 	(es. GET su .../credenziali o .../password, che accettano solo PUT)
 	risponde 405 application/problem+json con l'header Allow invece di 500.

@@ -87,13 +87,13 @@ class StazioneControllerIntegrationTest {
         operatoreRepository.save(op);
         grantScrittura(PRINCIPAL);
 
-        Intermediario int1 = newIntermediario("INT-001");
-        Intermediario int2 = newIntermediario("INT-002");
+        Intermediario int1 = newIntermediario("01234567890");
+        Intermediario int2 = newIntermediario("01234567891");
 
-        Stazione s1 = newStazione("INT-001_01", 1, "V2", true, int1);
-        newStazione("INT-001_02", 2, "V1", false, int1);
-        newStazione("INT-001_03", 3, "V2", true, int1);
-        newStazione("INT-002_01", 1, "V2", true, int2);
+        Stazione s1 = newStazione("01234567890_01", 1, "V2", true, int1);
+        newStazione("01234567890_02", 2, "V1", false, int1);
+        newStazione("01234567890_03", 3, "V2", true, int1);
+        newStazione("01234567891_01", 1, "V2", true, int2);
 
         Dominio dom = new Dominio();
         dom.setCodDominio("11111111111");
@@ -129,14 +129,14 @@ class StazioneControllerIntegrationTest {
 
     @Test
     void requiresAuthentication() throws Exception {
-        mvc.perform(get("/intermediari/INT-001/stazioni"))
+        mvc.perform(get("/intermediari/01234567890/stazioni"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentType("application/problem+json"));
     }
 
     @Test
     void listDefaultIsSliceWithoutTotals() throws Exception {
-        mvc.perform(get("/intermediari/INT-001/stazioni").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari/01234567890/stazioni").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results", hasSize(3)))
                 .andExpect(jsonPath("$.pagination.hasNextPage", is(false)))
@@ -145,15 +145,15 @@ class StazioneControllerIntegrationTest {
 
     @Test
     void listOnlyReturnsStazioniOfThatIntermediario() throws Exception {
-        mvc.perform(get("/intermediari/INT-002/stazioni").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari/01234567891/stazioni").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results", hasSize(1)))
-                .andExpect(jsonPath("$.results[0].idStazione", is("INT-002_01")));
+                .andExpect(jsonPath("$.results[0].idStazione", is("01234567891_01")));
     }
 
     @Test
     void listTotalTrueIncludesCount() throws Exception {
-        mvc.perform(get("/intermediari/INT-001/stazioni").param("total", "true")
+        mvc.perform(get("/intermediari/01234567890/stazioni").param("total", "true")
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pagination.totalResults", is(3)))
@@ -162,7 +162,7 @@ class StazioneControllerIntegrationTest {
 
     @Test
     void listSliceSignalsHasNextPage() throws Exception {
-        mvc.perform(get("/intermediari/INT-001/stazioni").param("limit", "2")
+        mvc.perform(get("/intermediari/01234567890/stazioni").param("limit", "2")
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results", hasSize(2)))
@@ -171,44 +171,44 @@ class StazioneControllerIntegrationTest {
 
     @Test
     void filterByCodStazionePartial() throws Exception {
-        mvc.perform(get("/intermediari/INT-001/stazioni").param("idStazione", "_02")
+        mvc.perform(get("/intermediari/01234567890/stazioni").param("idStazione", "_02")
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results", hasSize(1)))
-                .andExpect(jsonPath("$.results[0].idStazione", is("INT-001_02")));
+                .andExpect(jsonPath("$.results[0].idStazione", is("01234567890_02")));
     }
 
     @Test
     void filterByAbilitato() throws Exception {
-        mvc.perform(get("/intermediari/INT-001/stazioni").param("abilitato", "false")
+        mvc.perform(get("/intermediari/01234567890/stazioni").param("abilitato", "false")
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results", hasSize(1)))
-                .andExpect(jsonPath("$.results[0].idStazione", is("INT-001_02")));
+                .andExpect(jsonPath("$.results[0].idStazione", is("01234567890_02")));
     }
 
     @Test
     void defaultSortByIdStazioneAsc() throws Exception {
-        mvc.perform(get("/intermediari/INT-001/stazioni").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari/01234567890/stazioni").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results[*].idStazione",
-                        contains("INT-001_01", "INT-001_02", "INT-001_03")));
+                        contains("01234567890_01", "01234567890_02", "01234567890_03")));
     }
 
     @Test
     void customSortDesc() throws Exception {
-        mvc.perform(get("/intermediari/INT-001/stazioni").param("sort", "-idStazione")
+        mvc.perform(get("/intermediari/01234567890/stazioni").param("sort", "-idStazione")
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results[*].idStazione",
-                        contains("INT-001_03", "INT-001_02", "INT-001_01")));
+                        contains("01234567890_03", "01234567890_02", "01234567890_01")));
     }
 
     @Test
     void sortSulNomeInternoDellaColonnaReturns400() throws Exception {
         // codStazione era il nome accettato prima: ora il campo pubblico e' idStazione,
         // lo stesso della rappresentazione e del path.
-        mvc.perform(get("/intermediari/INT-001/stazioni").param("sort", "codStazione")
+        mvc.perform(get("/intermediari/01234567890/stazioni").param("sort", "codStazione")
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail", containsString("idStazione")));
@@ -216,7 +216,7 @@ class StazioneControllerIntegrationTest {
 
     @Test
     void unknownSortFieldReturns400() throws Exception {
-        mvc.perform(get("/intermediari/INT-001/stazioni").param("sort", "-bogus")
+        mvc.perform(get("/intermediari/01234567890/stazioni").param("sort", "-bogus")
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail", containsString("bogus")));
@@ -224,7 +224,7 @@ class StazioneControllerIntegrationTest {
 
     @Test
     void listUnknownIntermediarioReturns404() throws Exception {
-        mvc.perform(get("/intermediari/INT-NOPE/stazioni").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari/99999999998/stazioni").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType("application/problem+json"));
     }
@@ -233,10 +233,10 @@ class StazioneControllerIntegrationTest {
 
     @Test
     void getExistingReturnsDetailWithEtagAndDomini() throws Exception {
-        mvc.perform(get("/intermediari/INT-001/stazioni/INT-001_01").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari/01234567890/stazioni/01234567890_01").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(header().exists("ETag"))
-                .andExpect(jsonPath("$.idStazione", is("INT-001_01")))
+                .andExpect(jsonPath("$.idStazione", is("01234567890_01")))
                 .andExpect(jsonPath("$.versione", is("V2")))
                 .andExpect(jsonPath("$.abilitato", is(true)))
                 .andExpect(jsonPath("$.domini", hasSize(1)))
@@ -247,13 +247,13 @@ class StazioneControllerIntegrationTest {
 
     @Test
     void getUnknownReturns404() throws Exception {
-        mvc.perform(get("/intermediari/INT-001/stazioni/INT-001_99").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari/01234567890/stazioni/01234567890_99").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void getStazioneUnderWrongParentReturns404() throws Exception {
-        mvc.perform(get("/intermediari/INT-002/stazioni/INT-001_01").with(httpBasic(PRINCIPAL, PASSWORD)))
+        mvc.perform(get("/intermediari/01234567891/stazioni/01234567890_01").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isNotFound());
     }
 
@@ -262,21 +262,21 @@ class StazioneControllerIntegrationTest {
     @Test
     void createReturns201WithLocationAndEtag() throws Exception {
         String body = """
-                {"idStazione":"INT-001_07","versione":"V2","abilitato":true}""";
-        mvc.perform(post("/intermediari/INT-001/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
+                {"idStazione":"01234567890_07","versione":"V2","abilitato":true}""";
+        mvc.perform(post("/intermediari/01234567890/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", containsString("/stazioni/INT-001_07")))
+                .andExpect(header().string("Location", containsString("/stazioni/01234567890_07")))
                 .andExpect(header().exists("ETag"))
-                .andExpect(jsonPath("$.idStazione", is("INT-001_07")))
+                .andExpect(jsonPath("$.idStazione", is("01234567890_07")))
                 .andExpect(jsonPath("$.versione", is("V2")));
     }
 
     @Test
     void createDuplicateReturns409() throws Exception {
         String body = """
-                {"idStazione":"INT-001_01","versione":"V2","abilitato":true}""";
-        mvc.perform(post("/intermediari/INT-001/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
+                {"idStazione":"01234567890_01","versione":"V2","abilitato":true}""";
+        mvc.perform(post("/intermediari/01234567890/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict());
     }
@@ -284,8 +284,8 @@ class StazioneControllerIntegrationTest {
     @Test
     void createWithPrefixMismatchReturns422() throws Exception {
         String body = """
-                {"idStazione":"INT-002_05","versione":"V2","abilitato":true}""";
-        mvc.perform(post("/intermediari/INT-001/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
+                {"idStazione":"01234567891_05","versione":"V2","abilitato":true}""";
+        mvc.perform(post("/intermediari/01234567890/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(content().contentType("application/problem+json"));
@@ -294,8 +294,8 @@ class StazioneControllerIntegrationTest {
     @Test
     void createWithApplicationCodeOutOfRangeReturns422() throws Exception {
         String body = """
-                {"idStazione":"INT-001_00","versione":"V2","abilitato":true}""";
-        mvc.perform(post("/intermediari/INT-001/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
+                {"idStazione":"01234567890_00","versione":"V2","abilitato":true}""";
+        mvc.perform(post("/intermediari/01234567890/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isUnprocessableEntity());
     }
@@ -303,8 +303,8 @@ class StazioneControllerIntegrationTest {
     @Test
     void createWithMissingFieldReturns400() throws Exception {
         String body = """
-                {"idStazione":"INT-001_08","abilitato":true}""";
-        mvc.perform(post("/intermediari/INT-001/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
+                {"idStazione":"01234567890_08","abilitato":true}""";
+        mvc.perform(post("/intermediari/01234567890/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
     }
@@ -312,8 +312,8 @@ class StazioneControllerIntegrationTest {
     @Test
     void createUnderUnknownIntermediarioReturns404() throws Exception {
         String body = """
-                {"idStazione":"INT-NOPE_01","versione":"V2","abilitato":true}""";
-        mvc.perform(post("/intermediari/INT-NOPE/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
+                {"idStazione":"99999999998_01","versione":"V2","abilitato":true}""";
+        mvc.perform(post("/intermediari/99999999998/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isNotFound());
     }
@@ -322,8 +322,8 @@ class StazioneControllerIntegrationTest {
     void createWritesAudit() throws Exception {
         long before = countAudit("STAZIONE_CREATE");
         String body = """
-                {"idStazione":"INT-001_09","versione":"V1","abilitato":true}""";
-        mvc.perform(post("/intermediari/INT-001/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
+                {"idStazione":"01234567890_09","versione":"V1","abilitato":true}""";
+        mvc.perform(post("/intermediari/01234567890/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated());
         org.assertj.core.api.Assertions.assertThat(countAudit("STAZIONE_CREATE")).isEqualTo(before + 1);
@@ -333,10 +333,10 @@ class StazioneControllerIntegrationTest {
 
     @Test
     void replaceWithCorrectIfMatchSucceeds() throws Exception {
-        String etag = currentEtag("INT-001", "INT-001_01");
+        String etag = currentEtag("01234567890", "01234567890_01");
         String body = """
                 {"versione":"V1","abilitato":false}""";
-        String newEtag = mvc.perform(put("/intermediari/INT-001/stazioni/INT-001_01")
+        String newEtag = mvc.perform(put("/intermediari/01234567890/stazioni/01234567890_01")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
@@ -350,7 +350,7 @@ class StazioneControllerIntegrationTest {
     void replaceWithWrongIfMatchReturns412() throws Exception {
         String body = """
                 {"versione":"V1","abilitato":false}""";
-        mvc.perform(put("/intermediari/INT-001/stazioni/INT-001_01").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(put("/intermediari/01234567890/stazioni/01234567890_01").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", "\"deadbeef\"")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isPreconditionFailed());
@@ -360,7 +360,7 @@ class StazioneControllerIntegrationTest {
     void replaceWithoutIfMatchReturns428() throws Exception {
         String body = """
                 {"versione":"V1","abilitato":false}""";
-        mvc.perform(put("/intermediari/INT-001/stazioni/INT-001_01").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(put("/intermediari/01234567890/stazioni/01234567890_01").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isPreconditionRequired());
     }
@@ -369,7 +369,7 @@ class StazioneControllerIntegrationTest {
     void replaceUnknownReturns404() throws Exception {
         String body = """
                 {"versione":"V1","abilitato":false}""";
-        mvc.perform(put("/intermediari/INT-001/stazioni/INT-001_99").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(put("/intermediari/01234567890/stazioni/01234567890_99").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", "*")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isNotFound());
@@ -378,10 +378,10 @@ class StazioneControllerIntegrationTest {
     @Test
     void replaceWritesAudit() throws Exception {
         long before = countAudit("STAZIONE_MODIFICA");
-        String etag = currentEtag("INT-001", "INT-001_01");
+        String etag = currentEtag("01234567890", "01234567890_01");
         String body = """
                 {"versione":"V1","abilitato":true}""";
-        mvc.perform(put("/intermediari/INT-001/stazioni/INT-001_01").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(put("/intermediari/01234567890/stazioni/01234567890_01").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk());
@@ -392,10 +392,10 @@ class StazioneControllerIntegrationTest {
 
     @Test
     void patchReplaceVersioneSucceeds() throws Exception {
-        String etag = currentEtag("INT-001", "INT-001_01");
+        String etag = currentEtag("01234567890", "01234567890_01");
         String patchDoc = """
                 [{"op":"replace","path":"/versione","value":"V1"}]""";
-        mvc.perform(patch("/intermediari/INT-001/stazioni/INT-001_01").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(patch("/intermediari/01234567890/stazioni/01234567890_01").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", etag)
                         .contentType(JSON_PATCH).content(patchDoc))
                 .andExpect(status().isOk())
@@ -405,10 +405,10 @@ class StazioneControllerIntegrationTest {
 
     @Test
     void patchChangingIdStazioneReturns400() throws Exception {
-        String etag = currentEtag("INT-001", "INT-001_01");
+        String etag = currentEtag("01234567890", "01234567890_01");
         String patchDoc = """
-                [{"op":"replace","path":"/idStazione","value":"INT-001_77"}]""";
-        mvc.perform(patch("/intermediari/INT-001/stazioni/INT-001_01").with(httpBasic(PRINCIPAL, PASSWORD))
+                [{"op":"replace","path":"/idStazione","value":"01234567890_77"}]""";
+        mvc.perform(patch("/intermediari/01234567890/stazioni/01234567890_01").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", etag)
                         .contentType(JSON_PATCH).content(patchDoc))
                 .andExpect(status().isBadRequest())
@@ -417,10 +417,10 @@ class StazioneControllerIntegrationTest {
 
     @Test
     void patchModifyingDominiReturns400() throws Exception {
-        String etag = currentEtag("INT-001", "INT-001_01");
+        String etag = currentEtag("01234567890", "01234567890_01");
         String patchDoc = """
                 [{"op":"replace","path":"/domini","value":[]}]""";
-        mvc.perform(patch("/intermediari/INT-001/stazioni/INT-001_01").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(patch("/intermediari/01234567890/stazioni/01234567890_01").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", etag)
                         .contentType(JSON_PATCH).content(patchDoc))
                 .andExpect(status().isBadRequest())
@@ -431,7 +431,7 @@ class StazioneControllerIntegrationTest {
     void patchWithWrongIfMatchReturns412() throws Exception {
         String patchDoc = """
                 [{"op":"replace","path":"/versione","value":"V1"}]""";
-        mvc.perform(patch("/intermediari/INT-001/stazioni/INT-001_01").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(patch("/intermediari/01234567890/stazioni/01234567890_01").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", "\"deadbeef\"")
                         .contentType(JSON_PATCH).content(patchDoc))
                 .andExpect(status().isPreconditionFailed());
@@ -439,31 +439,20 @@ class StazioneControllerIntegrationTest {
 
     @Test
     void patchUnsupportedPointerReturns400() throws Exception {
-        String etag = currentEtag("INT-001", "INT-001_01");
+        String etag = currentEtag("01234567890", "01234567890_01");
         String patchDoc = """
                 [{"op":"replace","path":"/nested/x","value":"V1"}]""";
-        mvc.perform(patch("/intermediari/INT-001/stazioni/INT-001_01").with(httpBasic(PRINCIPAL, PASSWORD))
+        mvc.perform(patch("/intermediari/01234567890/stazioni/01234567890_01").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", etag)
                         .contentType(JSON_PATCH).content(patchDoc))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
-    void createStazioneForIntermediarioWithUnderscoreInId() throws Exception {
-        newIntermediario("INT_A");
-        String body = """
-                {"idStazione":"INT_A_01","versione":"V2","abilitato":true}""";
-        mvc.perform(post("/intermediari/INT_A/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.idStazione", is("INT_A_01")));
-    }
-
-    @Test
     void etagReflectsDominiChanges() throws Exception {
-        String etagBefore = currentEtag("INT-001", "INT-001_01");
+        String etagBefore = currentEtag("01234567890", "01234567890_01");
 
-        Stazione s1 = stazioneRepository.findByCodStazione("INT-001_01").orElseThrow();
+        Stazione s1 = stazioneRepository.findByCodStazione("01234567890_01").orElseThrow();
         Dominio extra = new Dominio();
         extra.setCodDominio("22222222222");
         extra.setRagioneSociale("Secondo Comune");
@@ -471,7 +460,7 @@ class StazioneControllerIntegrationTest {
         extra.setStazione(s1);
         dominioRepository.save(extra);
 
-        String etagAfter = currentEtag("INT-001", "INT-001_01");
+        String etagAfter = currentEtag("01234567890", "01234567890_01");
         org.assertj.core.api.Assertions.assertThat(etagAfter).isNotEqualTo(etagBefore);
     }
 
@@ -519,7 +508,7 @@ class StazioneControllerIntegrationTest {
         utenza.setPassword(encoder.encode(PASSWORD));
         utenzaRepository.save(utenza);
 
-        mvc.perform(get("/intermediari/INT-001/stazioni").with(httpBasic("senza-diritto", PASSWORD)))
+        mvc.perform(get("/intermediari/01234567890/stazioni").with(httpBasic("senza-diritto", PASSWORD)))
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentType("application/problem+json"));
     }
@@ -537,8 +526,8 @@ class StazioneControllerIntegrationTest {
         utenzaRepository.save(utenza);
 
         String body = """
-                {"idStazione":"INT-001_07","versione":"V2","abilitato":true}""";
-        mvc.perform(post("/intermediari/INT-001/stazioni").with(httpBasic("senza-diritto", PASSWORD))
+                {"idStazione":"01234567890_07","versione":"V2","abilitato":true}""";
+        mvc.perform(post("/intermediari/01234567890/stazioni").with(httpBasic("senza-diritto", PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentType("application/problem+json"));
@@ -563,12 +552,12 @@ class StazioneControllerIntegrationTest {
         utenzaRepository.save(utenza);
         grantLettura("solo-lettura");
 
-        mvc.perform(get("/intermediari/INT-001/stazioni").with(httpBasic("solo-lettura", PASSWORD)))
+        mvc.perform(get("/intermediari/01234567890/stazioni").with(httpBasic("solo-lettura", PASSWORD)))
                 .andExpect(status().isOk());
 
         String body = """
-                {"idStazione":"INT-001_08","versione":"V2","abilitato":true}""";
-        mvc.perform(post("/intermediari/INT-001/stazioni").with(httpBasic("solo-lettura", PASSWORD))
+                {"idStazione":"01234567890_08","versione":"V2","abilitato":true}""";
+        mvc.perform(post("/intermediari/01234567890/stazioni").with(httpBasic("solo-lettura", PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden());
     }
@@ -586,7 +575,7 @@ class StazioneControllerIntegrationTest {
         utenza.setPassword(encoder.encode(PASSWORD));
         utenzaRepository.save(utenza);
 
-        mvc.perform(get("/intermediari/INT-001/stazioni/INT-001_99").with(httpBasic("senza-diritto-404", PASSWORD)))
+        mvc.perform(get("/intermediari/01234567890/stazioni/01234567890_99").with(httpBasic("senza-diritto-404", PASSWORD)))
                 .andExpect(status().isForbidden());
     }
 }

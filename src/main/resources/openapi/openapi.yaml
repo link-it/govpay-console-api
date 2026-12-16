@@ -9413,8 +9413,8 @@ components:
       properties:
         idIntermediario:
           type: string
-          description: Codice identificativo dell'intermediario.
-          pattern: '^[a-zA-Z0-9\-_]{1,35}$'
+          description: Codice fiscale dell'intermediario (11 cifre).
+          pattern: '^[0-9]{11}$'
         denominazione:
           type: string
           maxLength: 255
@@ -9432,8 +9432,8 @@ components:
       properties:
         idIntermediario:
           type: string
-          description: Codice identificativo dell'intermediario.
-          pattern: '^[a-zA-Z0-9\-_]{1,35}$'
+          description: Codice fiscale dell'intermediario (11 cifre).
+          pattern: '^[0-9]{11}$'
         denominazione:
           type: string
           description: Ragione sociale dell'intermediario pagoPA.
@@ -9456,8 +9456,8 @@ components:
       properties:
         idIntermediario:
           type: string
-          description: Codice identificativo dell'intermediario.
-          pattern: '^[a-zA-Z0-9\-_]{1,35}$'
+          description: Codice fiscale dell'intermediario (11 cifre).
+          pattern: '^[0-9]{11}$'
         denominazione:
           type: string
           maxLength: 255
@@ -14076,10 +14076,10 @@ components:
       name: idIntermediario
       in: path
       required: true
-      description: Codice identificativo dell'intermediario.
+      description: Codice fiscale dell'intermediario (11 cifre).
       schema:
         type: string
-        pattern: '^[a-zA-Z0-9\-_]{1,35}$'
+        pattern: '^[0-9]{11}$'
 
     IfMatch:
       name: If-Match
