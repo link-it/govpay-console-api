@@ -11244,7 +11244,7 @@ components:
         idStazione:
           type: string
           description: Codice identificativo della stazione (`{idIntermediario}_{applicationCode}`).
-          pattern: '^[a-zA-Z0-9\-_]{1,35}$'
+          pattern: '^[0-9]{11}_[0-9]{2}$'
         versione:
           $ref: '#/components/schemas/VersioneStazione'
         abilitato:
@@ -11262,7 +11262,7 @@ components:
         idStazione:
           type: string
           description: Codice identificativo della stazione (`{idIntermediario}_{applicationCode}`).
-          pattern: '^[a-zA-Z0-9\-_]{1,35}$'
+          pattern: '^[0-9]{11}_[0-9]{2}$'
         versione:
           $ref: '#/components/schemas/VersioneStazione'
         abilitato:
@@ -11285,8 +11285,9 @@ components:
           type: string
           description: |
             Codice identificativo della stazione. Formato
-            `{idIntermediario}_{applicationCode}` con `applicationCode` tra 1 e 99.
-          pattern: '^[a-zA-Z0-9\-_]{1,35}$'
+            `{idIntermediario}_{applicationCode}`: 11 cifre, `_` e
+            `applicationCode` di due cifre tra 01 e 99 (stesse regole del core).
+          pattern: '^[0-9]{11}_[0-9]{2}$'
         versione:
           $ref: '#/components/schemas/VersioneStazione'
         abilitato:
@@ -14710,10 +14711,10 @@ components:
       name: idStazione
       in: path
       required: true
-      description: Codice identificativo della stazione.
+      description: Codice identificativo della stazione (`{idIntermediario}_{applicationCode}`, es. `01234567890_01`).
       schema:
         type: string
-        pattern: '^[a-zA-Z0-9\-_]{1,35}$'
+        pattern: '^[0-9]{11}_[0-9]{2}$'
 
     IdStazioneFilter:
       name: idStazione

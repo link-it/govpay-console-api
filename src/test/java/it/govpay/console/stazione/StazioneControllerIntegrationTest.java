@@ -301,6 +301,33 @@ class StazioneControllerIntegrationTest {
     }
 
     @Test
+    void createWithApplicationCodeDiUnaCifraReturns400() throws Exception {
+        String body = """
+                {"idStazione":"01234567890_1","versione":"V2","abilitato":true}""";
+        mvc.perform(post("/intermediari/01234567890/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("idStazione")));
+    }
+
+    @Test
+    void createWithApplicationCodeDiTreCifreReturns400() throws Exception {
+        String body = """
+                {"idStazione":"01234567890_001","versione":"V2","abilitato":true}""";
+        mvc.perform(post("/intermediari/01234567890/stazioni").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("idStazione")));
+    }
+
+    @Test
+    void getWithIdStazioneFuoriPatternReturns400() throws Exception {
+        mvc.perform(get("/intermediari/01234567890/stazioni/STAZ-01").with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType("application/problem+json"));
+    }
+
+    @Test
     void createWithMissingFieldReturns400() throws Exception {
         String body = """
                 {"idStazione":"01234567890_08","abilitato":true}""";
