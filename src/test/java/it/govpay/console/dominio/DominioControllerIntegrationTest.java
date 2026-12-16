@@ -537,6 +537,24 @@ class DominioControllerIntegrationTest {
     }
 
     @Test
+    void patchConEmailNonValidaReturns400() throws Exception {
+        String create = """
+                {"idDominio":"12345678911","ragioneSociale":"Mail","abilitato":true,
+                 "scaricaFr":false,"intermediato":false}""";
+        mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(create))
+                .andExpect(status().isCreated());
+
+        String etag = currentEtag("12345678911");
+        String p = """
+                [{"op":"add","path":"/email","value":"non-una-mail"}]""";
+        mvc.perform(patch("/domini/12345678911").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .header("If-Match", etag)
+                        .contentType(JSON_PATCH).content(p))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void patchNonIntermediatoDominioSucceeds() throws Exception {
         // Regressione: per un dominio non intermediato riferimentoIntermediario e' assente,
         // il confronto nel PATCH non deve sollevare NPE (500).

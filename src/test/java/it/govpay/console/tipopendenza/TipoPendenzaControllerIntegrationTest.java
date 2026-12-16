@@ -543,6 +543,26 @@ class TipoPendenzaControllerIntegrationTest {
     }
 
     @Test
+    void createWithCodificaIuvDiQuattroCifreReturns201() throws Exception {
+        String body = """
+                {"idTipoPendenza":"IUV4","descrizione":"X","codificaIUV":"1234"}""";
+        mvc.perform(post("/tipiPendenza").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.codificaIUV", is("1234")));
+    }
+
+    @Test
+    void createWithCodificaIuvDiCinqueCifreReturns400() throws Exception {
+        String body = """
+                {"idTipoPendenza":"IUV5","descrizione":"X","codificaIUV":"12345"}""";
+        mvc.perform(post("/tipiPendenza").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("codificaIUV")));
+    }
+
+    @Test
     void createInvalidCodificaIuvReturns400() throws Exception {
         String body = """
                 {"idTipoPendenza":"BADIUV","descrizione":"X","codificaIUV":"ABCD"}""";

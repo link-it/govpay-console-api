@@ -1,5 +1,12 @@
 2026-12-16  Giuliano Pintori <pintori@link.it>
 
+	* [Validazione] #182 Campi di anagrafica con le regole del core:
+	codiceContabilita (PATTERN_COD_CONTABILITA), email e pec di dominio e
+	unita' operativa (PATTERN_EMAIL), bic del conto di accredito
+	(PATTERN_BIC), apiKey App IO del tipo pendenza per dominio fino a 35
+	caratteri; codificaIUV del tipo pendenza ammette 4 cifre come il core.
+	Le regole valgono anche per i PATCH.
+
 	* [Validazione] #182 Identificativi con i pattern del core: idTipoPendenza
 	(PATTERN_ID_TIPO_VERSAMENTO) in creazione e nel percorso; idEntrata e
 	idRuolo anche nel percorso; inoltro dei portali del tipo pendenza col
