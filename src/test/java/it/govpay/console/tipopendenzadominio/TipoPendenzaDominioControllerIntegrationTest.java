@@ -460,6 +460,16 @@ class TipoPendenzaDominioControllerIntegrationTest {
     }
 
     @Test
+    void createWithIdTipoPendenzaFuoriPatternReturns400() throws Exception {
+        String body = """
+                {"idTipoPendenza":"<scrIpt>alert(1);</scRipt>","abilitato":true}""";
+        mvc.perform(post("/domini/" + ID_DOMINIO + "/tipiPendenza").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("idTipoPendenza")));
+    }
+
+    @Test
     void createWithUnknownGlobalReturns422() throws Exception {
         String body = """
                 {"idTipoPendenza":"NOPE","abilitato":true}""";

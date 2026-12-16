@@ -1,5 +1,10 @@
 2026-12-16  Giuliano Pintori <pintori@link.it>
 
+	* [Validazione] #182 Identificativi con i pattern del core: idTipoPendenza
+	(PATTERN_ID_TIPO_VERSAMENTO) in creazione e nel percorso; idEntrata e
+	idRuolo anche nel percorso; inoltro dei portali del tipo pendenza col
+	pattern di idA2A; idStazione del dominio col pattern della stazione.
+
 	* [Sicurezza] #178 idStazione con il pattern del core
 	(PATTERN_ID_STAZIONE, 11 cifre, _ e 2 cifre) invece di lettere, cifre,
 	- e _ fino a 35 caratteri: in creazione, nelle rappresentazioni e nel

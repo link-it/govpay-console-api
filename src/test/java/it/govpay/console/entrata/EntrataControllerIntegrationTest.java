@@ -307,6 +307,13 @@ class EntrataControllerIntegrationTest {
     }
 
     @Test
+    void getWithIdEntrataFuoriPatternReturns400() throws Exception {
+        mvc.perform(get("/entrate/{id}", "A".repeat(36)).with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType("application/problem+json"));
+    }
+
+    @Test
     void createWithMissingFieldReturns400() throws Exception {
         String body = """
                 {"idEntrata":"COSAP","tipoContabilita":"SIOPE","codiceContabilita":"1"}""";
