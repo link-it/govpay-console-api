@@ -1,5 +1,13 @@
 2026-12-16  Giuliano Pintori <pintori@link.it>
 
+	* [Validazione] #182 Connettori di intermediario, dominio e applicazione
+	validati con le regole del core (ConnettoreValidator): URL nel formato
+	del core, campi obbligatori se abilitato e secondo il tipo (email, file
+	system, REST), indirizzi email, tipi pendenza, intervallo di creazione
+	del tracciato, lunghezze, campi dell'autenticazione (keystore solo JKS,
+	protocolli SSL del core). Le credenziali restano su un endpoint a parte:
+	se ne controlla solo la lunghezza.
+
 	* [Validazione] #182 Campi di anagrafica con le regole del core:
 	codiceContabilita (PATTERN_COD_CONTABILITA), email e pec di dominio e
 	unita' operativa (PATTERN_EMAIL), bic del conto di accredito

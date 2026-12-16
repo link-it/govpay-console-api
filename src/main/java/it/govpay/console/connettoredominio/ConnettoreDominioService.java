@@ -18,12 +18,14 @@ import it.govpay.console.repository.JppaConfigRepository;
 import it.govpay.console.security.AclAuthorizer;
 import it.govpay.console.security.CurrentOperatorService;
 import it.govpay.console.security.OperatoreCorrente;
+import it.govpay.console.connettore.ConnettoreValidator;
 import it.govpay.console.web.IfMatchMismatchException;
 import it.govpay.console.web.NotFoundException;
 import it.govpay.console.web.PreconditionRequiredException;
 import it.govpay.console.web.RepresentationEtag;
 import jakarta.servlet.http.HttpServletRequest;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -85,8 +87,11 @@ public class ConnettoreDominioService {
         Dominio dominio = loadDominio(idDominio);
         checkIfMatch(ifMatch, toDto(dominio, canale, dtoClass));
 
+        JsonNode dtoNode = objectMapper.valueToTree(dto);
+        ConnettoreValidator.validaDominio(dtoNode, canale);
+
         String cod = ensureCodConnettore(dominio, canale);
-        Map<String, String> desired = mapper.toConfigMap(objectMapper.valueToTree(dto), canale);
+        Map<String, String> desired = mapper.toConfigMap(dtoNode, canale);
         store.upsert(cod, desired, ConnettoreDominioProprietaKeys.CONFIG_KEYS);
 
         if (canale.isMaggioliJppa()) {
@@ -106,9 +111,11 @@ public class ConnettoreDominioService {
                                                ConnettoreCredenziali credenziali, HttpServletRequest request) {
         aclAuthorizer.requireScrittura(AclServizio.ANAGRAFICA_CREDITORE);
         Dominio dominio = loadDominio(idDominio);
+        JsonNode credNode = objectMapper.valueToTree(credenziali);
+        ConnettoreValidator.validaCredenziali(credNode);
         String cod = ensureCodConnettore(dominio, canale);
 
-        Map<String, String> desired = mapper.toCredenzialiMap(objectMapper.valueToTree(credenziali));
+        Map<String, String> desired = mapper.toCredenzialiMap(credNode);
         store.upsert(cod, desired, ConnettoreDominioProprietaKeys.CREDENTIAL_KEYS);
 
         audit(AZIONE_AUDIT_CREDENZIALI, dominio, canale, request);

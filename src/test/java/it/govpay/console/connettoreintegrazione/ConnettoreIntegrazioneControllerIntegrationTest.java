@@ -129,7 +129,7 @@ class ConnettoreIntegrazioneControllerIntegrationTest {
     @Test
     void putConfigWithoutIfMatchReturns428() throws Exception {
         String body = """
-                {"abilitato":true,"url":"https://x"}""";
+                {"abilitato":true,"url":"https://x.example.org","versione":"REST_V2"}""";
         mvc.perform(put(BASE).with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isPreconditionRequired());
@@ -138,7 +138,7 @@ class ConnettoreIntegrazioneControllerIntegrationTest {
     @Test
     void putConfigWithWrongIfMatchReturns412() throws Exception {
         String body = """
-                {"abilitato":true,"url":"https://x"}""";
+                {"abilitato":true,"url":"https://x.example.org","versione":"REST_V2"}""";
         mvc.perform(put(BASE).with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", "\"deadbeef\"")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -148,7 +148,7 @@ class ConnettoreIntegrazioneControllerIntegrationTest {
     @Test
     void disableViaAbilitatoFalse() throws Exception {
         putConfig(currentEtag(), """
-                {"abilitato":true,"url":"https://x"}""");
+                {"abilitato":true,"url":"https://x.example.org","versione":"REST_V2"}""");
         putConfig(currentEtag(), """
                 {"abilitato":false}""");
         mvc.perform(get(BASE).with(httpBasic(PRINCIPAL, PASSWORD)))
@@ -160,7 +160,7 @@ class ConnettoreIntegrazioneControllerIntegrationTest {
     @Test
     void putCredenzialiReturns204AndPasswordNeverReturned() throws Exception {
         putConfig(currentEtag(), """
-                {"abilitato":true,"url":"https://x","tipoAutenticazione":"BASIC","username":"svc"}""");
+                {"abilitato":true,"url":"https://x.example.org","versione":"REST_V2","tipoAutenticazione":"BASIC","username":"svc"}""");
         mvc.perform(put(BASE + "/credenziali").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"password":"s3cr3t"}"""))
@@ -175,8 +175,8 @@ class ConnettoreIntegrazioneControllerIntegrationTest {
     void putSslConfigAndCredentialsRoundTrips() throws Exception {
         String etag = currentEtag();
         String body = """
-                {"abilitato":true,"url":"https://a2a.example.org","tipoAutenticazione":"SSL",
-                 "sslTipo":"CLIENT","ksLocation":"/etc/ks.p12","ksType":"PKCS12",
+                {"abilitato":true,"url":"https://a2a.example.org","versione":"REST_V2","tipoAutenticazione":"SSL",
+                 "sslTipo":"CLIENT","ksLocation":"/etc/ks.p12","ksType":"JKS",
                  "tsLocation":"/etc/ts.jks","tsType":"JKS","sslType":"TLSv1.2"}""";
         mvc.perform(put(BASE).with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", etag)
@@ -185,7 +185,7 @@ class ConnettoreIntegrazioneControllerIntegrationTest {
                 .andExpect(jsonPath("$.tipoAutenticazione", is("SSL")))
                 .andExpect(jsonPath("$.sslTipo", is("CLIENT")))
                 .andExpect(jsonPath("$.ksLocation", is("/etc/ks.p12")))
-                .andExpect(jsonPath("$.ksType", is("PKCS12")))
+                .andExpect(jsonPath("$.ksType", is("JKS")))
                 .andExpect(jsonPath("$.tsLocation", is("/etc/ts.jks")))
                 .andExpect(jsonPath("$.tsType", is("JKS")))
                 .andExpect(jsonPath("$.sslType", is("TLSv1.2")));
@@ -218,7 +218,7 @@ class ConnettoreIntegrazioneControllerIntegrationTest {
     void sslWithoutSslTipoReturns422() throws Exception {
         String etag = currentEtag();
         String body = """
-                {"abilitato":true,"url":"https://x","tipoAutenticazione":"SSL"}""";
+                {"abilitato":true,"url":"https://x.example.org","tipoAutenticazione":"SSL"}""";
         mvc.perform(put(BASE).with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))

@@ -157,7 +157,8 @@ class ConnettoreControllerIntegrationTest {
     void replacePagopaConfigWithIfMatchSucceeds() throws Exception {
         String etag = currentEtag("pagopa");
         String body = """
-                {"abilitato":true,"urlRPT":"https://new.pdd","auth":{"tipoAutenticazione":"SSL","sslTipo":"CLIENT","ksLocation":"/ks"}}""";
+                {"abilitato":true,"urlRPT":"https://new.pdd","auth":{"tipoAutenticazione":"SSL","sslTipo":"CLIENT","ksLocation":"/ks",
+                 "ksType":"JKS","tsLocation":"/ts","tsType":"JKS","sslType":"TLSv1.2"}}""";
         String newEtag = mvc.perform(put("/intermediari/01234567890/connettori/pagopa")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -176,7 +177,7 @@ class ConnettoreControllerIntegrationTest {
         seed(PDD_COD, "API_KEY_AUTH_API_KEY_NAME", "keep-me");
         String etag = currentEtag("pagopa");
         String body = """
-                {"abilitato":true,"urlRPT":"https://x","auth":{"tipoAutenticazione":"NONE"}}""";
+                {"abilitato":true,"urlRPT":"https://x.example.org","auth":{"tipoAutenticazione":"NONE"}}""";
         mvc.perform(put("/intermediari/01234567890/connettori/pagopa")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", etag)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -188,7 +189,7 @@ class ConnettoreControllerIntegrationTest {
     @Test
     void replaceWithWrongIfMatchReturns412() throws Exception {
         String body = """
-                {"abilitato":true,"urlRPT":"https://x","auth":{"tipoAutenticazione":"NONE"}}""";
+                {"abilitato":true,"urlRPT":"https://x.example.org","auth":{"tipoAutenticazione":"NONE"}}""";
         mvc.perform(put("/intermediari/01234567890/connettori/pagopa")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", "\"deadbeef\"")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -198,7 +199,7 @@ class ConnettoreControllerIntegrationTest {
     @Test
     void replaceWithoutIfMatchReturns428() throws Exception {
         String body = """
-                {"abilitato":true,"urlRPT":"https://x","auth":{"tipoAutenticazione":"NONE"}}""";
+                {"abilitato":true,"urlRPT":"https://x.example.org","auth":{"tipoAutenticazione":"NONE"}}""";
         mvc.perform(put("/intermediari/01234567890/connettori/pagopa")
                         .with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -208,7 +209,7 @@ class ConnettoreControllerIntegrationTest {
     @Test
     void replaceUnknownIntermediarioReturns404() throws Exception {
         String body = """
-                {"abilitato":true,"urlRPT":"https://x","auth":{"tipoAutenticazione":"NONE"}}""";
+                {"abilitato":true,"urlRPT":"https://x.example.org","auth":{"tipoAutenticazione":"NONE"}}""";
         mvc.perform(put("/intermediari/99999999998/connettori/pagopa")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", "*")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -287,7 +288,7 @@ class ConnettoreControllerIntegrationTest {
 
     @Test
     void pagopaEtagIgnoresOutOfRepresentationProperty() throws Exception {
-        seed(PDD_COD, "URL", "https://x");
+        seed(PDD_COD, "URL", "https://x.example.org");
         String etagBefore = currentEtag("pagopa");
         // ABILITA_GDE non e' esposto dalla shape pagopa: cambiarlo non deve cambiare l'ETag.
         seed(PDD_COD, "ABILITA_GDE", "true");
@@ -299,7 +300,7 @@ class ConnettoreControllerIntegrationTest {
     void weakIfMatchIsRejectedOnConfigPut() throws Exception {
         String weak = "W/" + currentEtag("pagopa");
         String body = """
-                {"abilitato":true,"urlRPT":"https://x","auth":{"tipoAutenticazione":"NONE"}}""";
+                {"abilitato":true,"urlRPT":"https://x.example.org","auth":{"tipoAutenticazione":"NONE"}}""";
         mvc.perform(put("/intermediari/01234567890/connettori/pagopa")
                         .with(httpBasic(PRINCIPAL, PASSWORD)).header("If-Match", weak)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
