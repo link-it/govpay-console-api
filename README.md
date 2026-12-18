@@ -93,7 +93,10 @@ Le proprietà si impostano in `application.properties`, da riga di comando (`-D<
 | `spring.mvc.throw-exception-if-no-handler-found` | - | `true` | Risponde con un errore applicativo sui path inesistenti |
 | `spring.web.resources.add-mappings` | - | `true` | Risorse statiche, necessarie a Swagger UI |
 | `spring.jackson.default-property-inclusion` | - | `non_absent` | Esclude dalle risposte JSON i campi nulli o assenti |
-| `server.servlet.session.cookie.same-site` | `SESSION_COOKIE_SAME_SITE` | `lax` | Attributo `SameSite` del cookie di sessione `JSESSIONID` e del cookie CSRF `XSRF-TOKEN`. `strict` interrompe il rientro nella console dai metodi di login esterni (SPID, OAuth2) |
+| `server.servlet.session.cookie.name` | `SESSION_COOKIE_NAME` | `JSESSIONID` | Nome del cookie di sessione (jar e war). Va cambiato quando sullo stesso host ci sono altre applicazioni con il cookie `JSESSIONID` e `Path=/`, per esempio govpay-portal-api: vedi [Cookie di sessione con più API sullo stesso host](#cookie-di-sessione-con-più-api-sullo-stesso-host) |
+| `server.servlet.session.cookie.path` | `SERVER_SERVLET_SESSION_COOKIE_PATH` | context path (`/`) | Path del cookie di sessione (jar e war) |
+| `server.servlet.session.cookie.domain` | `SERVER_SERVLET_SESSION_COOKIE_DOMAIN` | - | Dominio del cookie di sessione (jar e war) |
+| `server.servlet.session.cookie.same-site` | `SESSION_COOKIE_SAME_SITE` | `lax` | Attributo `SameSite` del cookie di sessione e del cookie CSRF `XSRF-TOKEN`. `strict` interrompe il rientro nella console dai metodi di login esterni (SPID, OAuth2) |
 | `server.error.whitelabel.enabled` | - | `true` | Pagina di errore di default di Spring Boot |
 | `spring.main.banner-mode` | - | `off` | Banner di Spring Boot all'avvio |
 | `springdoc.api-docs.enabled` | - | `true` | Infrastruttura di Swagger UI (`/v3/api-docs/swagger-config`) |
@@ -104,6 +107,15 @@ Le proprietà si impostano in `application.properties`, da riga di comando (`-D<
 | `springdoc.swagger-ui.url` | - | `/openapi/openapi.yaml` | Specifica mostrata da Swagger UI |
 | `springdoc.swagger-ui.operations-sorter` | - | `method` | Ordinamento delle operazioni in Swagger UI |
 | `springdoc.swagger-ui.tags-sorter` | - | `alpha` | Ordinamento dei gruppi in Swagger UI |
+
+#### Cookie di sessione con più API sullo stesso host
+
+Il servizio risponde alla radice del contesto e il prefisso (es. `/govpay-console-api`) lo aggiunge il reverse proxy, quindi il cookie di sessione ha `Path=/`. Se lo stesso host pubblica anche govpay-portal-api, o un'altra applicazione con il cookie `JSESSIONID` alla radice, il browser tratta i due cookie come uno solo: il login in un'applicazione sovrascrive la sessione dell'altra, che risponde `401` o `403`. In quel caso si dà a ogni applicazione un nome proprio, per la console per esempio `SESSION_COOKIE_NAME=GOVPAY_CONSOLE_SESSIONID` e per il portale `SERVER_SERVLET_SESSION_COOKIE_NAME=GOVPAY_PORTAL_SESSIONID`.
+
+- Il nome vale sia per il jar sia per il war; con il war si usa la proprietà e non l'attributo `sessionCookieName` del `context.xml` di Tomcat.
+- Il logout di govpay-common-auth 1.0.3 rimuove sempre il cookie `JSESSIONID`: con un nome proprio il cookie della console resta nel browser, senza effetti perché la sessione è comunque invalidata. Per questo conviene dare un nome proprio anche al portale, altrimenti il logout dalla console gli cancella il cookie di sessione.
+- Con più nodi l'affinità di sessione del proxy va impostata sul nuovo nome.
+- Il cookie `XSRF-TOKEN` può restare condiviso; il nome si cambia con `govpay.auth.form.csrf-cookie-name`.
 
 ### Autenticazione
 

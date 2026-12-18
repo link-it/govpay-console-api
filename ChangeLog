@@ -1,3 +1,11 @@
+2026-12-18  Giuliano Pintori <pintori@link.it>
+
+	* [Sicurezza] Nome del cookie di sessione configurabile (#183):
+	server.servlet.session.cookie.name con la variabile SESSION_COOKIE_NAME
+	(default JSESSIONID). Nome, path e dominio si applicano anche nel deploy
+	war (SessionCookieConfigInitializer). README: come dare un nome proprio
+	al cookie quando console e portale sono sullo stesso host.
+
 2026-12-16  Giuliano Pintori <pintori@link.it>
 
 	* [Release] Avanzata la versione del progetto da 1.0.1 a 1.0.2-SNAPSHOT
