@@ -113,7 +113,7 @@ Le proprietà si impostano in `application.properties`, da riga di comando (`-D<
 Il servizio risponde alla radice del contesto e il prefisso (es. `/govpay-console-api`) lo aggiunge il reverse proxy, quindi il cookie di sessione ha `Path=/`. Se lo stesso host pubblica anche govpay-portal-api, o un'altra applicazione con il cookie `JSESSIONID` alla radice, il browser tratta i due cookie come uno solo: il login in un'applicazione sovrascrive la sessione dell'altra, che risponde `401` o `403`. In quel caso si dà a ogni applicazione un nome proprio, per la console per esempio `SESSION_COOKIE_NAME=GOVPAY_CONSOLE_SESSIONID` e per il portale `SERVER_SERVLET_SESSION_COOKIE_NAME=GOVPAY_PORTAL_SESSIONID`.
 
 - Il nome vale sia per il jar sia per il war; con il war si usa la proprietà e non l'attributo `sessionCookieName` del `context.xml` di Tomcat.
-- Il logout di govpay-common-auth 1.0.3 rimuove sempre il cookie `JSESSIONID`: con un nome proprio il cookie della console resta nel browser, senza effetti perché la sessione è comunque invalidata. Per questo conviene dare un nome proprio anche al portale, altrimenti il logout dalla console gli cancella il cookie di sessione.
+- Il logout cancella il cookie di sessione con il nome, il path e il dominio configurati e non tocca il `JSESSIONID` di altre applicazioni sullo stesso host (govpay-common-auth 1.0.4; la 1.0.3 cancellava sempre `JSESSIONID`).
 - Con più nodi l'affinità di sessione del proxy va impostata sul nuovo nome.
 - Il cookie `XSRF-TOKEN` può restare condiviso; il nome si cambia con `govpay.auth.form.csrf-cookie-name`.
 

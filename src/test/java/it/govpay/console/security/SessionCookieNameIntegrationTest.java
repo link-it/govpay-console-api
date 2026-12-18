@@ -94,6 +94,24 @@ class SessionCookieNameIntegrationTest {
         assertThat(get("/profilo", NOME + "=" + id).statusCode()).isEqualTo(200);
         // Lo stesso id con il nome di default non e' la sessione della console
         assertThat(get("/profilo", "JSESSIONID=" + id).statusCode()).isEqualTo(401);
+
+        // Logout con il token CSRF del cookie, come la console Angular: cancella il
+        // cookie con il nome configurato e non un JSESSIONID di altre applicazioni
+        String xsrf = cookie(cookies, "XSRF-TOKEN");
+        String token = xsrf.substring("XSRF-TOKEN=".length(), xsrf.indexOf(';'));
+        HttpResponse<String> logout = client.send(HttpRequest.newBuilder(uri("/auth/logout"))
+                .header("Cookie", NOME + "=" + id + "; XSRF-TOKEN=" + token)
+                .header("X-XSRF-TOKEN", token)
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build(), HttpResponse.BodyHandlers.ofString());
+
+        assertThat(logout.statusCode()).isEqualTo(204);
+        List<String> rimossi = logout.headers().allValues("Set-Cookie");
+        assertThat(cookie(rimossi, NOME)).contains("Path=/").satisfiesAnyOf(
+                c -> assertThat(c).contains("Max-Age=0"),
+                c -> assertThat(c).contains("Expires=Thu, 01 Jan 1970"));
+        assertThat(rimossi).noneMatch(c -> c.startsWith("JSESSIONID="));
+        assertThat(get("/profilo", NOME + "=" + id).statusCode()).isEqualTo(401);
     }
 
     private HttpResponse<String> get(String path, String cookie) throws Exception {
