@@ -179,7 +179,7 @@ La data «entro il» dell'avviso PDF segue la stessa precedenza del core e delle
 
 Vale per la rata unica, il pagamento ridotto con soglia e le rate della posizione debitoria. Le date sono nel fuso `Europe/Rome`.
 
-L'avviso in JSON e il dettaglio della pendenza riportano invece `dataScadenza` della pendenza. Lo stato `SCADUTO` si ha quando la scadenza più vicina tra quella della pendenza e quella della sua opzione di pagamento è anteriore al giorno corrente.
+L'avviso in JSON, il dettaglio e l'elenco delle pendenze riportano invece la scadenza effettiva, cioè la più vicina tra quella della pendenza e quella della sua opzione di pagamento: se prevale la pendenza si riporta il suo istante, se prevale l'opzione le 23:59:59 del suo giorno (Europe/Rome). Lo stato `SCADUTO`, il filtro `stato` e l'ordinamento `sort=±dataScadenza` seguono la stessa scadenza: `SCADUTO` si ha quando è anteriore al giorno corrente, e nell'ordinamento le pendenze senza alcuna scadenza stanno in fondo in entrambe le direzioni, a parità per identificativo interno.
 
 ### Caricamento e recupero delle ricevute
 

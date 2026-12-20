@@ -432,6 +432,90 @@ class PendenzaControllerIntegrationTest {
                 .andExpect(jsonPath("$.results", empty()));
     }
 
+    /** Scadenze di gennaio 2030 (giorni) di pendenza e opzione; {@code null} = assente. */
+    private void impostaScadenze(String idPendenza, Integer giornoPendenza, Integer giornoOpzione) {
+        Pendenza p = pendenza(idPendenza);
+        p.setDataScadenza(giornoPendenza == null ? null
+                : LocalDate.of(2030, 1, giornoPendenza).atTime(12, 0).atZone(ZoneId.of("Europe/Rome"))
+                        .toOffsetDateTime());
+        p.getOpzionePagamento().setDataScadenza(giornoOpzione == null ? null : LocalDate.of(2030, 1, giornoOpzione));
+    }
+
+    private java.util.List<String> idInOrdine(String sort, int limit, boolean total) throws Exception {
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        for (int page = 1; page <= 5; page++) {
+            String json = mvc.perform(get("/pendenze").param("idDominio", "11111111111").param("sort", sort)
+                            .param("page", String.valueOf(page)).param("limit", String.valueOf(limit))
+                            .param("total", String.valueOf(total))
+                            .with(httpBasic(PRINCIPAL, PASSWORD)))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            java.util.List<String> pagina = com.jayway.jsonpath.JsonPath.read(json, "$.results[*].idPendenza");
+            ids.addAll(pagina);
+            if (pagina.size() < limit) {
+                break;
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * Ordinamento per dataScadenza sulla scadenza effettiva (la prima tra pendenza e opzione),
+     * senza scadenza in fondo in entrambe le direzioni, a parita' per chiave primaria.
+     */
+    @Test
+    void sortPerDataScadenzaSegueLaScadenzaEffettiva() throws Exception {
+        impostaScadenze("PEND-A-001", 12, 2);
+        impostaScadenze("PEND-A-002", 8, 16);
+        impostaScadenze("PEND-A-003", 8, 8);
+        impostaScadenze("PEND-FUTURA", 20, null);
+        impostaScadenze("PEND-SCADUTA", null, null);
+        em.flush();
+        em.clear();
+
+        for (boolean total : new boolean[] { true, false }) {
+            org.assertj.core.api.Assertions.assertThat(idInOrdine("+dataScadenza", 10, total)).containsExactly(
+                    "PEND-A-001", "PEND-A-002", "PEND-A-003", "PEND-FUTURA", "PEND-SCADUTA");
+            org.assertj.core.api.Assertions.assertThat(idInOrdine("-dataScadenza", 10, total)).containsExactly(
+                    "PEND-FUTURA", "PEND-A-002", "PEND-A-003", "PEND-A-001", "PEND-SCADUTA");
+            // una pendenza per pagina: nessun salto e nessuna ripetizione
+            org.assertj.core.api.Assertions.assertThat(idInOrdine("+dataScadenza", 1, total)).containsExactly(
+                    "PEND-A-001", "PEND-A-002", "PEND-A-003", "PEND-FUTURA", "PEND-SCADUTA");
+            org.assertj.core.api.Assertions.assertThat(idInOrdine("-dataScadenza", 1, total)).containsExactly(
+                    "PEND-FUTURA", "PEND-A-002", "PEND-A-003", "PEND-A-001", "PEND-SCADUTA");
+        }
+    }
+
+    /**
+     * dataScadenza di elenco e dettaglio e' la scadenza effettiva: quella dell'opzione se piu' vicina
+     * (alle 23:59:59 di Roma), altrimenti l'istante della pendenza.
+     */
+    @Test
+    void dataScadenzaDiElencoEDettaglioESullaScadenzaEffettiva() throws Exception {
+        impostaScadenze("PEND-A-001", 12, 2);
+        impostaScadenze("PEND-A-002", 8, 16);
+        impostaScadenze("PEND-SCADUTA", null, null);
+        em.flush();
+        em.clear();
+
+        mvc.perform(get("/pendenze/{idA2A}/{idPendenza}", APP_COD, "PEND-A-001")
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dataScadenza", is("2030-01-02T23:59:59+01:00")));
+        mvc.perform(get("/pendenze/{idA2A}/{idPendenza}", APP_COD, "PEND-A-002")
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dataScadenza", is("2030-01-08T12:00:00+01:00")));
+        mvc.perform(get("/pendenze").param("idPendenza", "PEND-A-001").with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[0].dataScadenza", is("2030-01-02T23:59:59+01:00")));
+        mvc.perform(get("/pendenze").param("idPendenza", "PEND-A-002").with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[0].dataScadenza", is("2030-01-08T12:00:00+01:00")));
+        mvc.perform(get("/pendenze").param("idPendenza", "PEND-SCADUTA").with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[0].dataScadenza").doesNotExist());
+    }
+
     /** NON_PUBBLICATA prevale sulla scadenza dell'opzione, come sulla scadenza della pendenza. */
     @Test
     void nonPubblicataPrevaleSuUnOpzioneScaduta() throws Exception {

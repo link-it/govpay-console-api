@@ -6,6 +6,8 @@ import java.util.Map;
 
 import org.springframework.data.domain.Sort;
 
+import it.govpay.pendenze.scadenza.OrdinamentoScadenza;
+
 /**
  * Parser di `?sort=` per `GET /pendenze`. Formato `field[,field]*` dove ogni
  * `field` puo' essere prefissato da `-` (DESC) o `+` (ASC, default).
@@ -21,13 +23,15 @@ public final class PendenzaSortParser {
      * {@code dataCreazione} (rinominata da {@code dataCaricamento})
      * e' anche il default e la chiave dell'ordinamento cursor.
      * Le chiavi della map sono i nomi pubblici (query param), i valori i nomi
-     * dei campi entity JPA per la query.
+     * dei campi entity JPA per la query. {@code dataScadenza} ordina per la scadenza effettiva
+     * (la prima tra pendenza e opzione di pagamento, {@link OrdinamentoScadenza}), con le pendenze
+     * senza scadenza in fondo.
      */
     private static final Map<String, String> WHITELIST = Map.of(
             "dataUltimoAggiornamento", "dataUltimoAggiornamento",
             "dataCreazione", "dataCreazione",
             "dataValidita", "dataValidita",
-            "dataScadenza", "dataScadenza",
+            "dataScadenza", OrdinamentoScadenza.SCADENZA_EFFETTIVA,
             "stato", "stato");
 
     public static final String DEFAULT_SORT_RAW = "-dataCreazione";

@@ -14,6 +14,13 @@
 	pendenza e opzione di pagamento e' anteriore al giorno corrente. Prima
 	contava solo la scadenza della pendenza, confrontata con l'istante.
 
+	* [Pendenze] dataScadenza di elenco, dettaglio e avviso e' la scadenza
+	piu' vicina tra pendenza e opzione di pagamento: l'istante della
+	pendenza se prevale, altrimenti le 23:59:59 del giorno dell'opzione
+	(Europe/Rome). Il sort per dataScadenza usa la stessa scadenza, con le
+	pendenze senza scadenza in fondo; a parita' l'ordine e' per
+	identificativo interno, per ogni sort.
+
 2026-12-13  Giuliano Pintori <pintori@link.it>
 
 	* [Build] Job build: anche le versioni del plugin OWASP e del progetto si

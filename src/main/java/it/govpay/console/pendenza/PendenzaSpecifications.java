@@ -11,6 +11,7 @@ import it.govpay.console.common.GiornoDatabase;
 import it.govpay.console.common.LikePatterns;
 import it.govpay.console.common.PendenzaPredicates;
 import it.govpay.console.entity.Dominio;
+import it.govpay.pendenze.scadenza.OrdinamentoScadenza;
 import it.govpay.console.model.StatoPendenza;
 import it.govpay.console.security.OperatoreCorrente;
 import it.govpay.console.security.PendenzaVisibilita;
@@ -19,6 +20,7 @@ import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.From;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
@@ -219,6 +221,16 @@ public final class PendenzaSpecifications {
     private static Predicate pubblicata(Root<Pendenza> root, CriteriaBuilder cb, LocalDate oggi) {
         Path<LocalDate> dataPubblicazione = posizione(root).get(FIELD_DATA_PUBBLICAZIONE);
         return cb.or(cb.isNull(dataPubblicazione), cb.lessThanOrEqualTo(dataPubblicazione, oggi));
+    }
+
+    /**
+     * Criteri di ordinamento per scadenza effettiva (vedi {@link OrdinamentoScadenza#ordini}); la
+     * chiave primaria va aggiunta dal chiamante come ultimo criterio.
+     */
+    public static List<Order> ordiniPerScadenzaEffettiva(Root<Pendenza> root, CriteriaBuilder cb, boolean ascendente) {
+        Path<OffsetDateTime> scadenzaPendenza = root.get(FIELD_DATA_SCADENZA);
+        Path<LocalDate> scadenzaOpzione = opzione(root).get(FIELD_DATA_SCADENZA);
+        return OrdinamentoScadenza.ordini(cb, scadenzaPendenza, scadenzaOpzione, ascendente);
     }
 
     private static Join<?, ?> opzione(Root<Pendenza> root) {

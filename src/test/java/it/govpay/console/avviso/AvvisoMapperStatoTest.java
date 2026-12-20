@@ -28,15 +28,15 @@ class AvvisoMapperStatoTest {
 
     @ParameterizedTest
     @CsvSource(nullValues = "-", value = {
-            "2026-12-31, 2026-06-01, SCADUTO",
-            "2026-12-31, 2026-06-15, NON_PAGATO",
-            "2026-06-01, 2026-12-31, SCADUTO",
-            "-, 2026-06-14, SCADUTO",
-            "2026-06-15, -, NON_PAGATO",
-            "-, -, NON_PAGATO"
+            "2026-12-31, 2026-06-01, SCADUTO,   2026-06-01",
+            "2026-12-31, 2026-06-15, NON_PAGATO, 2026-06-15",
+            "2026-06-01, 2026-12-31, SCADUTO,   2026-06-01",
+            "-, 2026-06-14, SCADUTO,   2026-06-14",
+            "2026-06-15, -, NON_PAGATO, 2026-06-15",
+            "-, -, NON_PAGATO, -"
     })
     void scadutoSeLaScadenzaPiuVicinaEAnterioreAlGiornoCorrente(LocalDate pendenza, LocalDate opzione,
-            StatoAvviso atteso) {
+            StatoAvviso atteso, LocalDate giornoAtteso) {
         PosizioneDebitoria posizione = new PosizioneDebitoria();
         posizione.setDescrizione("Posizione");
         PdDebitore pdDebitore = new PdDebitore();
@@ -62,6 +62,12 @@ class AvvisoMapperStatoTest {
         Avviso avviso = mapper.toAvviso(p, dominio);
 
         assertThat(avviso.getStato()).isEqualTo(atteso);
-        assertThat(avviso.getDataScadenza()).isEqualTo(p.getDataScadenza());
+        // dataScadenza e' la scadenza effettiva: la piu' vicina tra pendenza e opzione
+        if (giornoAtteso == null) {
+            assertThat(avviso.getDataScadenza()).isNull();
+        } else {
+            assertThat(avviso.getDataScadenza().atZoneSameInstant(java.time.ZoneId.of("Europe/Rome")).toLocalDate())
+                    .isEqualTo(giornoAtteso);
+        }
     }
 }

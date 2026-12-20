@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
+import it.govpay.console.common.ScadenzaEffettiva;
 import it.govpay.console.entity.Dominio;
 import it.govpay.console.entity.Stazione;
 import it.govpay.console.model.Avviso;
@@ -43,7 +44,7 @@ public class AvvisoMapper {
                 mapStato(p.getStato(), Scadenze.risolviDataScadenzaEffettiva(p).orElse(null)));
         a.setDescrizione(oggettoDelPagamento(p));
         a.setDataValidita(p.getDataValidita());
-        a.setDataScadenza(p.getDataScadenza());
+        a.setDataScadenza(ScadenzaEffettiva.istante(p));
         a.setTassonomiaAvviso(p.getTassonomiaAvviso());
         a.setQrcode(buildQrcode(p, dominio));
         a.setBarcode(buildBarcode(p, dominio));

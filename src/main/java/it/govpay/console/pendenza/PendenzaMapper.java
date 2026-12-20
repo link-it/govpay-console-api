@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
+import it.govpay.console.common.ScadenzaEffettiva;
 import it.govpay.console.entity.Dominio;
 import it.govpay.console.entity.TipoVersamento;
 import it.govpay.console.entity.UnitaOperativa;
@@ -81,7 +82,7 @@ public class PendenzaMapper {
                 .unitaOperativa(mapUnitaOperativa(contesto.unitaOperativa()))
                 .numeroAvviso(p.getNumeroAvviso())
                 .iuvAvviso(p.getIuv())
-                .dataScadenza(p.getDataScadenza())
+                .dataScadenza(ScadenzaEffettiva.istante(p))
                 .dataValidita(toLocalDate(p.getDataValidita()))
                 .dataUltimaModificaAca(p.getDataUltimaModificaAca())
                 .dataUltimaComunicazioneAca(p.getDataUltimaComunicazioneAca());
@@ -182,7 +183,7 @@ public class PendenzaMapper {
                 .causale(p.getCausaleVersamento())
                 .numeroAvviso(p.getNumeroAvviso())
                 .iuvAvviso(p.getIuv())
-                .dataScadenza(p.getDataScadenza())
+                .dataScadenza(ScadenzaEffettiva.istante(p))
                 .dataValidita(toLocalDate(p.getDataValidita()))
                 .dataCreazione(p.getDataCreazione())
                 .dataUltimoAggiornamento(p.getDataUltimoAggiornamento())
