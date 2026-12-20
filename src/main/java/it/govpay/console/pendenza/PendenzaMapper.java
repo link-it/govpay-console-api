@@ -31,6 +31,7 @@ import it.govpay.console.model.VocePendenzaEntrataAnagrafica;
 import it.govpay.console.model.VocePendenzaIncassoDiretto;
 import it.govpay.pendenze.entity.Debitore;
 import it.govpay.pendenze.entity.OpzionePagamento;
+import it.govpay.pendenze.scadenza.Scadenze;
 import it.govpay.pendenze.entity.PosizioneDebitoria;
 import it.govpay.pendenze.identificativo.IdentificatorePosizioneDebitoria;
 import it.govpay.pendenze.model.DettaglioContabileConverter;
@@ -65,7 +66,7 @@ public class PendenzaMapper {
         return new PendenzaSummary(
                 idA2A,
                 p.getIdPendenza(),
-                mapStato(p.getStato(), p.getDataScadenza(), posizione),
+                mapStato(p.getStato(), Scadenze.risolviDataScadenzaEffettiva(p).orElse(null), posizione),
                 mapDominio(contesto.dominio()),
                 mapTipoPendenza(contesto.tipoVersamento()),
                 mapDebitore(opzione),
@@ -92,7 +93,7 @@ public class PendenzaMapper {
      * pubblicazione futura (prevale), altrimenti {@link StatoPendenza#SCADUTO} se la
      * scadenza e' passata.
      */
-    StatoPendenza mapStato(it.govpay.pendenze.model.StatoPendenza stato, OffsetDateTime dataScadenza,
+    StatoPendenza mapStato(it.govpay.pendenze.model.StatoPendenza stato, LocalDate scadenzaEffettiva,
                            PosizioneDebitoria posizione) {
         if (stato == null) {
             return null;
@@ -102,7 +103,7 @@ public class PendenzaMapper {
                 if (posizione != null && !posizione.isPubblicata(LocalDate.now(clock))) {
                     yield StatoPendenza.NON_PUBBLICATA;
                 }
-                if (dataScadenza != null && dataScadenza.isBefore(OffsetDateTime.now(clock))) {
+                if (scadenzaEffettiva != null && scadenzaEffettiva.isBefore(LocalDate.now(clock))) {
                     yield StatoPendenza.SCADUTO;
                 }
                 yield StatoPendenza.NON_ESEGUITO;
@@ -173,7 +174,7 @@ public class PendenzaMapper {
         Pendenza dettaglio = new Pendenza()
                 .idA2A(idA2A)
                 .idPendenza(p.getIdPendenza())
-                .stato(mapStato(p.getStato(), p.getDataScadenza(), posizione))
+                .stato(mapStato(p.getStato(), Scadenze.risolviDataScadenzaEffettiva(p).orElse(null), posizione))
                 .dominio(mapDominio(dominio))
                 .tipoPendenza(mapTipoPendenza(contesto.tipoVersamento()))
                 .unitaOperativa(mapUnitaOperativa(contesto.unitaOperativa()))

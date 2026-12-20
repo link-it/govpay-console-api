@@ -2,7 +2,7 @@ package it.govpay.console.avviso;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.OffsetDateTime;
+import java.time.LocalDate;
 
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -13,6 +13,7 @@ import it.govpay.console.model.Avviso;
 import it.govpay.console.model.StatoAvviso;
 import it.govpay.common.utils.IuvUtils;
 import it.govpay.pendenze.entity.Pendenza;
+import it.govpay.pendenze.scadenza.Scadenze;
 
 /**
  * Mapper pendenza v3 → {@link Avviso} per la variante {@code application/json}.
@@ -39,7 +40,7 @@ public class AvvisoMapper {
                 dominio != null ? dominio.getCodDominio() : null,
                 p.getNumeroAvviso(),
                 p.getImporto(),
-                mapStato(p.getStato(), p.getDataScadenza()));
+                mapStato(p.getStato(), Scadenze.risolviDataScadenzaEffettiva(p).orElse(null)));
         a.setDescrizione(oggettoDelPagamento(p));
         a.setDataValidita(p.getDataValidita());
         a.setDataScadenza(p.getDataScadenza());
@@ -58,7 +59,7 @@ public class AvvisoMapper {
         return StringUtils.hasText(causale) ? causale : p.getOpzionePagamento().getPosizioneDebitoria().getDescrizione();
     }
 
-    StatoAvviso mapStato(it.govpay.pendenze.model.StatoPendenza stato, OffsetDateTime dataScadenza) {
+    StatoAvviso mapStato(it.govpay.pendenze.model.StatoPendenza stato, LocalDate scadenzaEffettiva) {
         if (stato == null) {
             return null;
         }
@@ -66,7 +67,7 @@ public class AvvisoMapper {
             case ANNULLATO -> StatoAvviso.ANNULLATO;
             case ESEGUITO, ESEGUITO_ALTRO_CANALE, ESEGUITO_SENZA_RPT, PARZIALMENTE_ESEGUITO, INCASSATO ->
                     StatoAvviso.PAGATO;
-            case NON_ESEGUITO -> dataScadenza != null && dataScadenza.isBefore(OffsetDateTime.now(clock))
+            case NON_ESEGUITO -> scadenzaEffettiva != null && scadenzaEffettiva.isBefore(LocalDate.now(clock))
                     ? StatoAvviso.SCADUTO
                     : StatoAvviso.NON_PAGATO;
             case ANOMALO -> null;

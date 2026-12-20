@@ -36,6 +36,7 @@ class PendenzaMapperTest {
 
     private static final Instant NOW = Instant.parse("2026-06-15T10:00:00Z");
     private static final OffsetDateTime ADESSO = OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC);
+    private static final LocalDate GIORNO = LocalDate.of(2026, 6, 15);
 
     private final PendenzaMapper mapper = new PendenzaMapper(Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -61,28 +62,28 @@ class PendenzaMapperTest {
         })
         @DisplayName("Gli stati non derivati restano invariati, anche con scadenza passata o pubblicazione futura")
         void statiNonDerivati(it.govpay.pendenze.model.StatoPendenza stato, StatoPendenza atteso) {
-            assertEquals(atteso, mapper.mapStato(stato, ADESSO.minusDays(1), posizione(LocalDate.of(2026, 7, 1))));
+            assertEquals(atteso, mapper.mapStato(stato, GIORNO.minusDays(1), posizione(LocalDate.of(2026, 7, 1))));
         }
 
         @Test
         @DisplayName("NON_ESEGUITO con scadenza futura e posizione pubblicata -> NON_ESEGUITO")
         void nonEseguito() {
             assertEquals(StatoPendenza.NON_ESEGUITO, mapper.mapStato(
-                    it.govpay.pendenze.model.StatoPendenza.NON_ESEGUITO, ADESSO.plusDays(1), posizione(null)));
+                    it.govpay.pendenze.model.StatoPendenza.NON_ESEGUITO, GIORNO.plusDays(1), posizione(null)));
         }
 
         @Test
         @DisplayName("NON_ESEGUITO con scadenza passata -> SCADUTO")
         void scaduto() {
             assertEquals(StatoPendenza.SCADUTO, mapper.mapStato(
-                    it.govpay.pendenze.model.StatoPendenza.NON_ESEGUITO, ADESSO.minusDays(1), posizione(null)));
+                    it.govpay.pendenze.model.StatoPendenza.NON_ESEGUITO, GIORNO.minusDays(1), posizione(null)));
         }
 
         @Test
         @DisplayName("NON_ESEGUITO con pubblicazione futura -> NON_PUBBLICATA, anche se la scadenza e' passata")
         void nonPubblicataPrevaleSuScaduto() {
             assertEquals(StatoPendenza.NON_PUBBLICATA, mapper.mapStato(
-                    it.govpay.pendenze.model.StatoPendenza.NON_ESEGUITO, ADESSO.minusDays(1),
+                    it.govpay.pendenze.model.StatoPendenza.NON_ESEGUITO, GIORNO.minusDays(1),
                     posizione(LocalDate.of(2026, 6, 16))));
         }
 
@@ -90,7 +91,7 @@ class PendenzaMapperTest {
         @DisplayName("La pubblicazione nel giorno corrente vale come pubblicata")
         void pubblicataNelGiornoCorrente() {
             assertEquals(StatoPendenza.NON_ESEGUITO, mapper.mapStato(
-                    it.govpay.pendenze.model.StatoPendenza.NON_ESEGUITO, ADESSO.plusDays(1),
+                    it.govpay.pendenze.model.StatoPendenza.NON_ESEGUITO, GIORNO.plusDays(1),
                     posizione(LocalDate.of(2026, 6, 15))));
         }
 
