@@ -103,6 +103,58 @@ class PendenzaMapperTest {
     }
 
     @Nested
+    @DisplayName("stato scaduto sulla scadenza effettiva")
+    class StatoScadutoEffettivo {
+
+        private it.govpay.pendenze.entity.Pendenza pendenza(OffsetDateTime scadenzaPendenza, LocalDate scadenzaOpzione) {
+            PosizioneDebitoria posizione = new PosizioneDebitoria();
+            posizione.setDescrizione("Posizione");
+            posizione.setCodDocumento("DOC-1");
+            it.govpay.pendenze.entity.Debitore debitore = new it.govpay.pendenze.entity.Debitore();
+            debitore.setTipo(it.govpay.pendenze.model.TipoSoggetto.F);
+            debitore.setIdentificativo("RSSMRA80A01H501U");
+            debitore.setAnagrafica("Mario Rossi");
+            it.govpay.pendenze.entity.PdDebitore pdDebitore = new it.govpay.pendenze.entity.PdDebitore();
+            pdDebitore.setDebitore(debitore);
+            posizione.addPdDebitore(pdDebitore);
+            it.govpay.pendenze.entity.OpzionePagamento opzione = new it.govpay.pendenze.entity.OpzionePagamento();
+            opzione.setTipologia(it.govpay.pendenze.model.TipologiaOpzionePagamento.SOLUZIONE_UNICA);
+            opzione.setDataScadenza(scadenzaOpzione);
+            pdDebitore.addOpzionePagamento(opzione);
+            it.govpay.pendenze.entity.Pendenza p = new it.govpay.pendenze.entity.Pendenza();
+            p.setIdPendenza("P1");
+            p.setImporto(10.0);
+            p.setStato(it.govpay.pendenze.model.StatoPendenza.NON_ESEGUITO);
+            p.setDataScadenza(scadenzaPendenza);
+            opzione.addPendenza(p);
+            return p;
+        }
+
+        private StatoPendenza stato(it.govpay.pendenze.entity.Pendenza p) {
+            it.govpay.console.entity.Dominio dominio = new it.govpay.console.entity.Dominio();
+            dominio.setCodDominio("12345678901");
+            return mapper.toSummary(p, "A2A", new PendenzaAnagrafiche.Contesto(dominio, null, null)).getStato();
+        }
+
+        @ParameterizedTest
+        @CsvSource(nullValues = "-", value = {
+                "2026-12-31, 2026-06-01, SCADUTO",
+                "2026-12-31, 2026-06-15, NON_ESEGUITO",
+                "2026-06-01, 2026-12-31, SCADUTO",
+                "-, 2026-06-14, SCADUTO",
+                "2026-06-15, -, NON_ESEGUITO",
+                "-, -, NON_ESEGUITO"
+        })
+        @DisplayName("SCADUTO se la scadenza piu' vicina tra pendenza e opzione e' anteriore al giorno corrente")
+        void scadenzaPiuVicina(LocalDate pendenza, LocalDate opzione, StatoPendenza atteso) {
+            OffsetDateTime scadenzaPendenza = pendenza == null ? null
+                    : OffsetDateTime.of(pendenza.atTime(12, 0), ZoneOffset.UTC);
+
+            assertEquals(atteso, stato(pendenza(scadenzaPendenza, opzione)));
+        }
+    }
+
+    @Nested
     @DisplayName("unita' operativa")
     class UnitaOperativaEc {
 

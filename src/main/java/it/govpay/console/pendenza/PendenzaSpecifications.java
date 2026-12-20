@@ -150,29 +150,51 @@ public final class PendenzaSpecifications {
      * Traduce lo stato esposto sul modello v3, con le stesse regole di derivazione del
      * mapper. {@code NON_ESEGUITO} e' l'unico stato che si deriva, e solo se la posizione e'
      * pubblicata: {@code NON_PUBBLICATA} prevale su {@code SCADUTO}, e {@code SCADUTO} e'
-     * {@code NON_ESEGUITO} con scadenza passata. Gli altri stati sono quelli della pendenza.
+     * {@code NON_ESEGUITO} con scadenza effettiva passata, cioe' la scadenza della pendenza
+     * anteriore all'inizio del giorno corrente o quella della sua opzione di pagamento anteriore
+     * a {@code oggi}: scaduta solo dal giorno dopo la data di scadenza. Gli altri stati sono
+     * quelli della pendenza.
      */
-    public static Specification<Pendenza> statoExact(StatoPendenza stato, OffsetDateTime now, LocalDate oggi) {
+    public static Specification<Pendenza> statoExact(StatoPendenza stato, LocalDate oggi) {
         if (stato == null) {
             return null;
         }
+        OffsetDateTime inizioGiorno = GiornoDatabase.inizio(oggi);
         return switch (stato) {
             case NON_PUBBLICATA -> (root, q, cb) -> cb.and(
                     nonEseguito(root, cb), cb.not(pubblicata(root, cb, oggi)));
             case NON_ESEGUITO -> (root, q, cb) -> cb.and(
                     nonEseguito(root, cb), pubblicata(root, cb, oggi),
-                    cb.or(cb.isNull(root.get(FIELD_DATA_SCADENZA)),
-                            cb.greaterThanOrEqualTo(root.get(FIELD_DATA_SCADENZA), now)));
+                    nonScaduta(root, cb, inizioGiorno, oggi));
             case SCADUTO -> (root, q, cb) -> cb.and(
                     nonEseguito(root, cb), pubblicata(root, cb, oggi),
-                    cb.isNotNull(root.get(FIELD_DATA_SCADENZA)),
-                    cb.lessThan(root.get(FIELD_DATA_SCADENZA), now));
+                    scaduta(root, cb, inizioGiorno, oggi));
             default -> {
                 it.govpay.pendenze.model.StatoPendenza diretto =
                         it.govpay.pendenze.model.StatoPendenza.valueOf(stato.name());
                 yield (root, q, cb) -> cb.equal(root.get(FIELD_STATO), diretto);
             }
         };
+    }
+
+    /**
+     * Scadenza della pendenza anteriore all'inizio del giorno corrente, o dell'opzione anteriore
+     * a {@code oggi}. Ogni confronto e' protetto da {@code isNotNull}: il predicato e' sempre
+     * vero o falso, mai {@code NULL}, e la sua negazione ({@link #nonScaduta}) include le
+     * pendenze con una scadenza assente.
+     */
+    private static Predicate scaduta(Root<Pendenza> root, CriteriaBuilder cb, OffsetDateTime inizioGiorno,
+            LocalDate oggi) {
+        Path<OffsetDateTime> scadenzaPendenza = root.get(FIELD_DATA_SCADENZA);
+        Path<LocalDate> scadenzaOpzione = opzione(root).get(FIELD_DATA_SCADENZA);
+        return cb.or(
+                cb.and(cb.isNotNull(scadenzaPendenza), cb.lessThan(scadenzaPendenza, inizioGiorno)),
+                cb.and(cb.isNotNull(scadenzaOpzione), cb.lessThan(scadenzaOpzione, oggi)));
+    }
+
+    private static Predicate nonScaduta(Root<Pendenza> root, CriteriaBuilder cb, OffsetDateTime inizioGiorno,
+            LocalDate oggi) {
+        return cb.not(scaduta(root, cb, inizioGiorno, oggi));
     }
 
     /**
@@ -199,8 +221,12 @@ public final class PendenzaSpecifications {
         return cb.or(cb.isNull(dataPubblicazione), cb.lessThanOrEqualTo(dataPubblicazione, oggi));
     }
 
+    private static Join<?, ?> opzione(Root<Pendenza> root) {
+        return join(root, "opzionePagamento");
+    }
+
     private static Join<?, ?> pdDebitore(Root<Pendenza> root) {
-        return join(join(root, "opzionePagamento"), "pdDebitore");
+        return join(opzione(root), "pdDebitore");
     }
 
     private static Join<?, ?> posizione(Root<Pendenza> root) {

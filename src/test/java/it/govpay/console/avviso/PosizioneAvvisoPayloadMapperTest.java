@@ -294,4 +294,54 @@ class PosizioneAvvisoPayloadMapperTest {
         assertThat(AvvisoPdfPayloadMapper.sonoRidottoEScontato(List.of(ridotto, scontatoARate))).isFalse();
         assertThat(AvvisoPdfPayloadMapper.sonoRidottoEScontato(List.of(ridotto))).isFalse();
     }
+
+    // --- data dell'avviso per pendenza ---
+
+    private static void conDataERata(Pendenza p, String proprieta, LocalDate scadenza) {
+        p.setProprieta(proprieta);
+        p.setDataScadenza(java.time.OffsetDateTime.of(scadenza.atTime(12, 0), java.time.ZoneOffset.UTC));
+    }
+
+    @Test
+    void ognunaDellePendenzeHaLaPropriaDataNellaRataUnicaENelPianoRateale() {
+        List<List<Pendenza>> opzioni = List.of(
+                opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA, null, 1),
+                opzione(TipologiaOpzionePagamento.PIANO_RATEALE, null, 3));
+        conDataERata(opzioni.get(0).get(0), "{\"nascondiDataScadenzaAvviso\":true}", LocalDate.of(2026, 9, 30));
+        conDataERata(opzioni.get(1).get(0), null, LocalDate.of(2026, 10, 31));
+        conDataERata(opzioni.get(1).get(1), "{\"nascondiDataScadenzaAvviso\":true}", LocalDate.of(2026, 11, 30));
+        conDataERata(opzioni.get(1).get(2), "{\"dataScandenzaAvviso\":\"2026-12-15\"}", LocalDate.of(2026, 12, 31));
+
+        PaymentNotice notice = mapper.toPaymentNoticeUnicaERate(opzioni, risolutore, null);
+
+        assertThat(notice.getFull().getDueDate()).isNull();
+        assertThat(notice.getInstalments().get(0).getDueDate()).isEqualTo(LocalDate.of(2026, 10, 31));
+        assertThat(notice.getInstalments().get(1).getDueDate()).isNull();
+        assertThat(notice.getInstalments().get(2).getDueDate()).isEqualTo(LocalDate.of(2026, 12, 15));
+    }
+
+    @Test
+    void leRateDiUnSoloPianoUsanoLaPrecedenzaDellaDataDiStampa() {
+        List<Pendenza> rate = opzione(TipologiaOpzionePagamento.PIANO_RATEALE, null, 2);
+        conDataERata(rate.get(0), "{\"nascondiDataScadenzaAvviso\":true}", LocalDate.of(2026, 9, 30));
+        conDataERata(rate.get(1), "{\"dataScandenzaAvviso\":\"2026-10-20\"}", LocalDate.of(2026, 10, 31));
+
+        PaymentNotice notice = mapper.toPaymentNoticeRate(rate, risolutore, null);
+
+        assertThat(notice.getInstalments().get(0).getDueDate()).isNull();
+        assertThat(notice.getInstalments().get(1).getDueDate()).isEqualTo(LocalDate.of(2026, 10, 20));
+    }
+
+    @Test
+    void lePendenzeConSogliaUsanoLaPrecedenzaDellaDataDiStampa() {
+        List<Pendenza> entro = opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA_ENTRO, 5, 1);
+        List<Pendenza> oltre = opzione(TipologiaOpzionePagamento.SOLUZIONE_UNICA_OLTRE, 30, 1);
+        conDataERata(entro.get(0), "{\"nascondiDataScadenzaAvviso\":true}", LocalDate.of(2026, 9, 30));
+        conDataERata(oltre.get(0), "{\"dataScandenzaAvviso\":\"2026-11-15\"}", LocalDate.of(2026, 10, 31));
+
+        PaymentNotice notice = mapper.toPaymentNoticeSoglie(List.of(entro.get(0), oltre.get(0)), risolutore, null);
+
+        assertThat(notice.getReducedPayments().get(0).getDueDate()).isNull();
+        assertThat(notice.getReducedPayments().get(1).getDueDate()).isEqualTo(LocalDate.of(2026, 11, 15));
+    }
 }

@@ -126,7 +126,6 @@ public class PendenzaService {
         List<String> divisione = ListQueryValidator.normalizeCsvList(
                 query.divisione(), "divisione", MAX_DIREZIONE_DIVISIONE);
 
-        OffsetDateTime now = OffsetDateTime.now(clock);
         LocalDate oggi = LocalDate.now(clock);
         // Domini di cui l'operatore ha la UO EC visibile: una query per richiesta, e solo
         // se l'operatore e' limitato a UO specifiche.
@@ -142,7 +141,7 @@ public class PendenzaService {
                         PendenzaSpecifications.numeroAvvisoExact(query.numeroAvviso()),
                         PendenzaSpecifications.idDominioExact(query.idDominio()),
                         PendenzaSpecifications.identificativoDebitoreExact(query.identificativoDebitore()),
-                        PendenzaSpecifications.statoExact(query.stato(), now, oggi),
+                        PendenzaSpecifications.statoExact(query.stato(), oggi),
                         PendenzaSpecifications.dataCreazioneDa(query.dataDa()),
                         PendenzaSpecifications.dataCreazioneA(query.dataA()),
                         PendenzaSpecifications.iuvExact(query.iuv()),
