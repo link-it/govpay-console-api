@@ -33,7 +33,7 @@ import jakarta.persistence.criteria.Subquery;
 public final class PendenzaSpecifications {
 
     private static final String FIELD_STATO = "stato";
-    private static final String FIELD_DATA_SCADENZA = "dataScadenzaAvviso";
+    private static final String FIELD_DATA_SCADENZA = "dataScadenza";
     private static final String FIELD_DATA_PUBBLICAZIONE = "dataPubblicazione";
     private static final String FIELD_ID = "id";
 

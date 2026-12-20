@@ -571,8 +571,8 @@ public class AvvisoPdfPayloadMapper {
      * pagamento.
      */
     static LocalDate dueDateOf(Pendenza p) {
-        if (p.getDataScadenzaAvviso() != null) {
-            return p.getDataScadenzaAvviso().atZoneSameInstant(ZoneId.systemDefault()).toLocalDate();
+        if (p.getDataScadenza() != null) {
+            return p.getDataScadenza().atZoneSameInstant(ZoneId.systemDefault()).toLocalDate();
         }
         return p.getOpzionePagamento().getDataScadenza();
     }

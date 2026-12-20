@@ -27,7 +27,7 @@ public final class PendenzaSortParser {
             "dataUltimoAggiornamento", "dataUltimoAggiornamento",
             "dataCreazione", "dataCreazione",
             "dataValidita", "dataValidita",
-            "dataScadenza", "dataScadenzaAvviso",
+            "dataScadenza", "dataScadenza",
             "stato", "stato");
 
     public static final String DEFAULT_SORT_RAW = "-dataCreazione";

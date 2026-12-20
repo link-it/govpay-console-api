@@ -366,7 +366,7 @@ class AvvisoPdfPayloadMapperTest {
     @Test
     void dueDateEQuellaDellaPendenza() {
         Pendenza p = pendenza();
-        p.setDataScadenzaAvviso(OffsetDateTime.of(2026, 9, 30, 12, 0, 0, 0, ZoneOffset.UTC));
+        p.setDataScadenza(OffsetDateTime.of(2026, 9, 30, 12, 0, 0, 0, ZoneOffset.UTC));
         p.getOpzionePagamento().setDataScadenza(LocalDate.of(2026, 12, 31));
 
         PaymentNotice notice = notice(p, dominio(), null);

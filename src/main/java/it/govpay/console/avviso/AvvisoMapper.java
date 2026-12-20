@@ -39,10 +39,10 @@ public class AvvisoMapper {
                 dominio != null ? dominio.getCodDominio() : null,
                 p.getNumeroAvviso(),
                 p.getImporto(),
-                mapStato(p.getStato(), p.getDataScadenzaAvviso()));
+                mapStato(p.getStato(), p.getDataScadenza()));
         a.setDescrizione(oggettoDelPagamento(p));
         a.setDataValidita(p.getDataValidita());
-        a.setDataScadenza(p.getDataScadenzaAvviso());
+        a.setDataScadenza(p.getDataScadenza());
         a.setTassonomiaAvviso(p.getTassonomiaAvviso());
         a.setQrcode(buildQrcode(p, dominio));
         a.setBarcode(buildBarcode(p, dominio));

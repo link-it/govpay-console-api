@@ -65,7 +65,7 @@ public class PendenzaMapper {
         return new PendenzaSummary(
                 idA2A,
                 p.getIdPendenza(),
-                mapStato(p.getStato(), p.getDataScadenzaAvviso(), posizione),
+                mapStato(p.getStato(), p.getDataScadenza(), posizione),
                 mapDominio(contesto.dominio()),
                 mapTipoPendenza(contesto.tipoVersamento()),
                 mapDebitore(opzione),
@@ -80,7 +80,7 @@ public class PendenzaMapper {
                 .unitaOperativa(mapUnitaOperativa(contesto.unitaOperativa()))
                 .numeroAvviso(p.getNumeroAvviso())
                 .iuvAvviso(p.getIuv())
-                .dataScadenza(p.getDataScadenzaAvviso())
+                .dataScadenza(p.getDataScadenza())
                 .dataValidita(toLocalDate(p.getDataValidita()))
                 .dataUltimaModificaAca(p.getDataUltimaModificaAca())
                 .dataUltimaComunicazioneAca(p.getDataUltimaComunicazioneAca());
@@ -173,7 +173,7 @@ public class PendenzaMapper {
         Pendenza dettaglio = new Pendenza()
                 .idA2A(idA2A)
                 .idPendenza(p.getIdPendenza())
-                .stato(mapStato(p.getStato(), p.getDataScadenzaAvviso(), posizione))
+                .stato(mapStato(p.getStato(), p.getDataScadenza(), posizione))
                 .dominio(mapDominio(dominio))
                 .tipoPendenza(mapTipoPendenza(contesto.tipoVersamento()))
                 .unitaOperativa(mapUnitaOperativa(contesto.unitaOperativa()))
@@ -181,7 +181,7 @@ public class PendenzaMapper {
                 .causale(p.getCausaleVersamento())
                 .numeroAvviso(p.getNumeroAvviso())
                 .iuvAvviso(p.getIuv())
-                .dataScadenza(p.getDataScadenzaAvviso())
+                .dataScadenza(p.getDataScadenza())
                 .dataValidita(toLocalDate(p.getDataValidita()))
                 .dataCreazione(p.getDataCreazione())
                 .dataUltimoAggiornamento(p.getDataUltimoAggiornamento())
