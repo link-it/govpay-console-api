@@ -156,6 +156,7 @@ I driver JDBC non sono inclusi nel jar: vedi [Esecuzione](#esecuzione).
 | `app.stampe.base-url` | `STAMPE_BASE_URL` | - | URL di [govpay-stampe-api](https://github.com/link-it/govpay-stampe-api). Se vuota, la stampa di avvisi e ricevute risponde `503` |
 | `app.stampe.connect-timeout-ms` | `STAMPE_CONNECT_TIMEOUT_MS` | `5000` | Timeout di connessione verso govpay-stampe, in ms |
 | `app.stampe.read-timeout-ms` | `STAMPE_READ_TIMEOUT_MS` | `30000` | Timeout di lettura verso govpay-stampe, in ms |
+| `govpay.stampe.giorni-validita-pendenza` | `STAMPE_GIORNI_VALIDITA_PENDENZA` | - | Giorni (intero maggiore di 0) da aggiungere alla data di creazione per la data «entro il» dell'avviso, solo per le pendenze che non hanno altre date (vedi [Data di scadenza dell'avviso](#data-di-scadenza-dellavviso)). Corrisponde a `it.govpay.modello3.sanp24.giorniValiditaDaAssegnarePendenzaSenzaDataValidita` del core e va impostata con lo stesso valore. Vuota o non valida: l'avviso esce senza data |
 | `govpay.stampe.logo.pagopa` | - | logo pagoPA in base64 | Logo pagoPA inserito nelle ricevute PDF: base64 dell'immagine; un eventuale prefisso data URI (`data:image/png;base64,`) viene tolto prima dell'invio a govpay-stampe |
 | `app.dominio.logo.max-size-bytes` | `DOMINIO_LOGO_MAX_SIZE_BYTES` | `262144` | Dimensione massima del logo di un dominio (`PUT /domini/{id}/logo`); oltre risponde `413` |
 | `app.dominio.logo.cache-max-age-seconds` | `DOMINIO_LOGO_CACHE_MAX_AGE_SECONDS` | `86400` | `max-age` dell'header `Cache-Control` sul logo |
@@ -163,6 +164,22 @@ I driver JDBC non sono inclusi nel jar: vedi [Esecuzione](#esecuzione).
 | `app.ricevute.upload.max-size-bytes` | `RICEVUTE_UPLOAD_MAX_SIZE_BYTES` | `1048576` | Dimensione massima di una RT caricata con `POST /ricevute`; oltre risponde `413` |
 | `spring.servlet.multipart.max-file-size` | - | `${govpay.tracciati.max-file-size-mb}MB` | Limite di Spring sul singolo file; allineato al più grande dei limiti applicativi, perché i rifiuti passino dal controllo applicativo e dall'audit |
 | `spring.servlet.multipart.max-request-size` | - | `60MB` | Limite di Spring sull'intera richiesta multipart |
+
+#### Data di scadenza dell'avviso
+
+La data «entro il» dell'avviso PDF segue la stessa precedenza del core e delle altre API; la prima regola che si applica decide:
+
+1. `proprieta.nascondiDataScadenzaAvviso` della pendenza a `true`: nessuna data, anche con il bollettino postale e nell'avviso bilingue;
+2. `proprieta.dataScandenzaAvviso` della pendenza;
+3. `dataValidita` della pendenza;
+4. `dataScadenza` della pendenza;
+5. `dataScadenza` dell'opzione di pagamento;
+6. data di creazione della pendenza più `govpay.stampe.giorni-validita-pendenza`, se configurata;
+7. altrimenti nessuna data: l'avviso non riporta «entro il».
+
+Vale per la rata unica, il pagamento ridotto con soglia e le rate della posizione debitoria. Le date sono nel fuso `Europe/Rome`.
+
+L'avviso in JSON e il dettaglio della pendenza riportano invece `dataScadenza` della pendenza. Lo stato `SCADUTO` si ha quando la scadenza più vicina tra quella della pendenza e quella della sua opzione di pagamento è anteriore al giorno corrente.
 
 ### Caricamento e recupero delle ricevute
 
@@ -384,6 +401,7 @@ Variabili d'ambiente dell'immagine, oltre alle proprietà Spring Boot in forma d
 | `GOVPAY_CONSOLE_API_MAX_POOL` | no | `5` | Connessioni massime del pool |
 | `GOVPAY_API_STAMPE_URL` | no | - | URL di govpay-stampe-api (diventa `STAMPE_BASE_URL`); senza, le stampe rispondono `503` |
 | `GOVPAY_API_STAMPE_CONNECT_TIMEOUT_MS` | no | `5000` | Timeout di connessione verso govpay-stampe (diventa `STAMPE_CONNECT_TIMEOUT_MS`) |
+| `GOVPAY_API_STAMPE_GIORNI_VALIDITA_PENDENZA` | no | - | Giorni dalla creazione per la data dell'avviso delle pendenze senza date (diventa `STAMPE_GIORNI_VALIDITA_PENDENZA`) |
 | `GOVPAY_API_STAMPE_READ_TIMEOUT_MS` | no | `30000` | Timeout di lettura verso govpay-stampe (diventa `STAMPE_READ_TIMEOUT_MS`) |
 | `GOVPAY_CONSOLE_API_CLUSTER_ID` | no | `console-api` | Identificativo del nodo negli eventi GDE (diventa `CLUSTER_ID`) |
 | `CONSOLE_TIME_ZONE` | no | `Europe/Rome` | Fuso orario delle date nelle risposte JSON |

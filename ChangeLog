@@ -1,3 +1,19 @@
+2026-12-20  Giuliano Pintori <pintori@link.it>
+
+	* [Avvisi] Data "entro il" dell'avviso PDF con la precedenza condivisa
+	del modello v3: proprieta.nascondiDataScadenzaAvviso a true toglie la
+	data (anche con bollettino e bilingue), poi proprieta.dataScandenzaAvviso,
+	dataValidita, dataScadenza della pendenza, dataScadenza dell'opzione di
+	pagamento e, se configurata, data di creazione piu'
+	govpay.stampe.giorni-validita-pendenza (come
+	it.govpay.modello3.sanp24.giorniValiditaDaAssegnarePendenzaSenzaDataValidita
+	del core, default vuota). Prima l'avviso riportava solo dataScadenza
+	della pendenza o dell'opzione. Le date sono nel fuso Europe/Rome.
+
+	* [Pendenze] Lo stato SCADUTO si ha quando la scadenza piu' vicina tra
+	pendenza e opzione di pagamento e' anteriore al giorno corrente. Prima
+	contava solo la scadenza della pendenza, confrontata con l'istante.
+
 2026-12-13  Giuliano Pintori <pintori@link.it>
 
 	* [Build] Job build: anche le versioni del plugin OWASP e del progetto si
