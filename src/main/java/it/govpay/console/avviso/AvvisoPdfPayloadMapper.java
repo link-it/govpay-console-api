@@ -1,14 +1,17 @@
 package it.govpay.console.avviso;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.time.ZoneId;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
+import it.govpay.common.utils.DateTimePatterns;
 import it.govpay.console.dominio.DominioLogoCodec;
 import it.govpay.console.entity.Dominio;
 import it.govpay.console.entity.IbanAccredito;
@@ -23,13 +26,17 @@ import it.govpay.stampe.client.model.Iban;
 import it.govpay.stampe.client.model.Instalment;
 import it.govpay.stampe.client.model.Languages;
 import it.govpay.stampe.client.model.NoticeMetadataSecondLanguage;
+import it.govpay.pendenze.avviso.DataAvvisoPagamento;
+import it.govpay.pendenze.avviso.InputDataAvviso;
 import it.govpay.pendenze.entity.Debitore;
+import it.govpay.pendenze.entity.OpzionePagamento;
 import it.govpay.pendenze.entity.Pendenza;
 import it.govpay.pendenze.entity.VocePendenza;
 import it.govpay.pendenze.model.TipologiaOpzionePagamento;
 import it.govpay.stampe.client.model.PaymentNotice;
 import it.govpay.stampe.client.model.ThresholdPayment;
 import it.govpay.stampe.client.model.ThresholdType;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Mapping pendenza v3 → {@link PaymentNotice} e {@link CdsViolation} per la generazione PDF via
@@ -42,7 +49,26 @@ import it.govpay.stampe.client.model.ThresholdType;
  * vengono usati.</p>
  */
 @Component
+@Slf4j
 public class AvvisoPdfPayloadMapper {
+
+    private static final ZoneId FUSO = ZoneId.of(DateTimePatterns.DEFAULT_TIME_ZONE);
+
+    /**
+     * Giorni dalla creazione della pendenza da usare come data dell'avviso quando non ha altre
+     * date; {@code null} se non configurati o non validi.
+     */
+    private final Integer giorniValiditaPendenza;
+
+    public AvvisoPdfPayloadMapper(
+            @Value("${govpay.stampe.giorni-validita-pendenza:}") Integer giorniValiditaPendenza) {
+        if (giorniValiditaPendenza != null && giorniValiditaPendenza < 1) {
+            log.warn("govpay.stampe.giorni-validita-pendenza non valida [{}]: ignorata.", giorniValiditaPendenza);
+            this.giorniValiditaPendenza = null;
+        } else {
+            this.giorniValiditaPendenza = giorniValiditaPendenza;
+        }
+    }
 
     /** Limiti del contratto {@code govpay-stampe.yaml} sullo schema {@code Iban}. */
     private static final int MAX_OWNER_BUSINESS_NAME = 50;
@@ -292,7 +318,7 @@ public class AvvisoPdfPayloadMapper {
         return d;
     }
 
-    private static Amount mapFullAmount(Pendenza p, Dominio dominio, IbanAccredito postale) {
+    private Amount mapFullAmount(Pendenza p, Dominio dominio, IbanAccredito postale) {
         Amount amount = new Amount();
         amount.setAmount(p.getImporto());
         amount.setNoticeNumber(p.getNumeroAvviso());
@@ -308,7 +334,7 @@ public class AvvisoPdfPayloadMapper {
     }
 
     /** Stessi campi di {@link #mapFullAmount}, piu' tipo e giorni della soglia dall'opzione. */
-    private static ThresholdPayment mapReducedPayment(Pendenza p, Dominio dominio, IbanAccredito postale) {
+    private ThresholdPayment mapReducedPayment(Pendenza p, Dominio dominio, IbanAccredito postale) {
         ThresholdPayment reduced = new ThresholdPayment();
         reduced.setAmount(p.getImporto());
         reduced.setNoticeNumber(p.getNumeroAvviso());
@@ -550,7 +576,7 @@ public class AvvisoPdfPayloadMapper {
     }
 
     /** Stessi campi di {@link #mapFullAmount}, piu' il numero di rata. */
-    private static Instalment mapInstalment(Pendenza p, Dominio dominio, IbanAccredito postale) {
+    private Instalment mapInstalment(Pendenza p, Dominio dominio, IbanAccredito postale) {
         Instalment instalment = new Instalment();
         instalment.setAmount(p.getImporto());
         instalment.setNoticeNumber(p.getNumeroAvviso());
@@ -567,13 +593,22 @@ public class AvvisoPdfPayloadMapper {
     }
 
     /**
-     * Scadenza dell'avviso: quella della pendenza e, se assente, quella della sua opzione di
-     * pagamento.
+     * Data «entro il» dell'avviso, con la precedenza condivisa con il core: flag
+     * {@code nascondiDataScadenzaAvviso} delle proprieta' (nessuna data), {@code dataScandenzaAvviso}
+     * delle proprieta', {@code dataValidita}, {@code dataScadenza} della pendenza, {@code dataScadenza}
+     * dell'opzione di pagamento e, se configurati i giorni, data di creazione piu' i giorni.
+     * {@code null} se nessuna regola fornisce una data. Le date sono nel fuso
+     * {@value DateTimePatterns#DEFAULT_TIME_ZONE}.
      */
-    static LocalDate dueDateOf(Pendenza p) {
-        if (p.getDataScadenza() != null) {
-            return p.getDataScadenza().atZoneSameInstant(ZoneId.systemDefault()).toLocalDate();
-        }
-        return p.getOpzionePagamento().getDataScadenza();
+    LocalDate dueDateOf(Pendenza p) {
+        OpzionePagamento opzione = p.getOpzionePagamento();
+        return DataAvvisoPagamento.risolviDataAvviso(new InputDataAvviso(null, null), p.getProprieta(),
+                aGiorno(p.getDataValidita()), aGiorno(p.getDataScadenza()),
+                opzione == null ? null : opzione.getDataScadenza(), aGiorno(p.getDataCreazione()),
+                giorniValiditaPendenza).orElse(null);
+    }
+
+    private static LocalDate aGiorno(OffsetDateTime data) {
+        return data == null ? null : data.atZoneSameInstant(FUSO).toLocalDate();
     }
 }

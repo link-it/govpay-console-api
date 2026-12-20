@@ -31,7 +31,7 @@ import it.govpay.stampe.client.model.ThresholdType;
 
 class AvvisoPdfPayloadMapperTest {
 
-    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper();
+    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper(null);
 
     private static Dominio dominio() {
         Stazione stazione = new Stazione();

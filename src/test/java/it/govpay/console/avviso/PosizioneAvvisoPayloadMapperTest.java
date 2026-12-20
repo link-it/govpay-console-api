@@ -26,7 +26,7 @@ import it.govpay.stampe.client.model.ThresholdType;
 /** Avvisi complessivi della posizione: un test per layout. */
 class PosizioneAvvisoPayloadMapperTest {
 
-    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper();
+    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper(null);
 
     private final Dominio dominio = dominio();
     private final Map<Pendenza, IbanAccredito> postali = new HashMap<>();
