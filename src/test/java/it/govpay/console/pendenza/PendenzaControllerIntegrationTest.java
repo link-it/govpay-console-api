@@ -24,6 +24,7 @@ import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -396,6 +397,144 @@ class PendenzaControllerIntegrationTest {
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results[*].idPendenza", contains("PEND-A-003")));
+    }
+
+    /**
+     * Il filtro per stato e lo stato restituito seguono la stessa scadenza effettiva: la piu'
+     * vicina tra pendenza e opzione di pagamento, scaduta solo dal giorno dopo. I giorni sono
+     * relativi a oggi; la scadenza della pendenza e' alla mezzanotte, quella dell'opzione e' una data.
+     */
+    @ParameterizedTest
+    @CsvSource(nullValues = "-", value = {
+            "-,  -,  NON_ESEGUITO, SCADUTO",
+            "0,  -,  NON_ESEGUITO, SCADUTO",
+            "-1, 5,  SCADUTO,      NON_ESEGUITO",
+            "5,  -1, SCADUTO,      NON_ESEGUITO",
+            "-,  -1, SCADUTO,      NON_ESEGUITO",
+            "5,  0,  NON_ESEGUITO, SCADUTO"
+    })
+    void filtroPerStatoSegueLaScadenzaEffettiva(Integer giorniPendenza, Integer giorniOpzione,
+            String atteso, String opposto) throws Exception {
+        LocalDate oggi = LocalDate.now(ZoneId.of("Europe/Rome"));
+        Pendenza p = pendenza("PEND-A-001");
+        p.setDataScadenza(giorniPendenza == null ? null
+                : oggi.plusDays(giorniPendenza).atStartOfDay(ZoneId.of("Europe/Rome")).toOffsetDateTime());
+        p.getOpzionePagamento().setDataScadenza(giorniOpzione == null ? null : oggi.plusDays(giorniOpzione));
+
+        mvc.perform(get("/pendenze").param("idPendenza", "PEND-A-001").param("stato", atteso)
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[*].idPendenza", contains("PEND-A-001")))
+                .andExpect(jsonPath("$.results[0].stato", is(atteso)));
+        mvc.perform(get("/pendenze").param("idPendenza", "PEND-A-001").param("stato", opposto)
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results", empty()));
+    }
+
+    /** Scadenze di gennaio 2030 (giorni) di pendenza e opzione; {@code null} = assente. */
+    private void impostaScadenze(String idPendenza, Integer giornoPendenza, Integer giornoOpzione) {
+        Pendenza p = pendenza(idPendenza);
+        p.setDataScadenza(giornoPendenza == null ? null
+                : LocalDate.of(2030, 1, giornoPendenza).atTime(12, 0).atZone(ZoneId.of("Europe/Rome"))
+                        .toOffsetDateTime());
+        p.getOpzionePagamento().setDataScadenza(giornoOpzione == null ? null : LocalDate.of(2030, 1, giornoOpzione));
+    }
+
+    private java.util.List<String> idInOrdine(String sort, int limit, boolean total) throws Exception {
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        for (int page = 1; page <= 5; page++) {
+            String json = mvc.perform(get("/pendenze").param("idDominio", "11111111111").param("sort", sort)
+                            .param("page", String.valueOf(page)).param("limit", String.valueOf(limit))
+                            .param("total", String.valueOf(total))
+                            .with(httpBasic(PRINCIPAL, PASSWORD)))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            java.util.List<String> pagina = com.jayway.jsonpath.JsonPath.read(json, "$.results[*].idPendenza");
+            ids.addAll(pagina);
+            if (pagina.size() < limit) {
+                break;
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * Ordinamento per dataScadenza sulla scadenza effettiva (la prima tra pendenza e opzione),
+     * senza scadenza in fondo in entrambe le direzioni, a parita' per chiave primaria.
+     */
+    @Test
+    void sortPerDataScadenzaSegueLaScadenzaEffettiva() throws Exception {
+        impostaScadenze("PEND-A-001", 12, 2);
+        impostaScadenze("PEND-A-002", 8, 16);
+        impostaScadenze("PEND-A-003", 8, 8);
+        impostaScadenze("PEND-FUTURA", 20, null);
+        impostaScadenze("PEND-SCADUTA", null, null);
+        em.flush();
+        em.clear();
+
+        for (boolean total : new boolean[] { true, false }) {
+            org.assertj.core.api.Assertions.assertThat(idInOrdine("+dataScadenza", 10, total)).containsExactly(
+                    "PEND-A-001", "PEND-A-002", "PEND-A-003", "PEND-FUTURA", "PEND-SCADUTA");
+            org.assertj.core.api.Assertions.assertThat(idInOrdine("-dataScadenza", 10, total)).containsExactly(
+                    "PEND-FUTURA", "PEND-A-002", "PEND-A-003", "PEND-A-001", "PEND-SCADUTA");
+            // una pendenza per pagina: nessun salto e nessuna ripetizione
+            org.assertj.core.api.Assertions.assertThat(idInOrdine("+dataScadenza", 1, total)).containsExactly(
+                    "PEND-A-001", "PEND-A-002", "PEND-A-003", "PEND-FUTURA", "PEND-SCADUTA");
+            org.assertj.core.api.Assertions.assertThat(idInOrdine("-dataScadenza", 1, total)).containsExactly(
+                    "PEND-FUTURA", "PEND-A-002", "PEND-A-003", "PEND-A-001", "PEND-SCADUTA");
+        }
+    }
+
+    /**
+     * dataScadenza di elenco e dettaglio e' la scadenza effettiva: quella dell'opzione se piu' vicina
+     * (alle 23:59:59 di Roma), altrimenti l'istante della pendenza.
+     */
+    @Test
+    void dataScadenzaDiElencoEDettaglioESullaScadenzaEffettiva() throws Exception {
+        impostaScadenze("PEND-A-001", 12, 2);
+        impostaScadenze("PEND-A-002", 8, 16);
+        impostaScadenze("PEND-SCADUTA", null, null);
+        em.flush();
+        em.clear();
+
+        mvc.perform(get("/pendenze/{idA2A}/{idPendenza}", APP_COD, "PEND-A-001")
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dataScadenza", is("2030-01-02T23:59:59+01:00")));
+        mvc.perform(get("/pendenze/{idA2A}/{idPendenza}", APP_COD, "PEND-A-002")
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dataScadenza", is("2030-01-08T12:00:00+01:00")));
+        mvc.perform(get("/pendenze").param("idPendenza", "PEND-A-001").with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[0].dataScadenza", is("2030-01-02T23:59:59+01:00")));
+        mvc.perform(get("/pendenze").param("idPendenza", "PEND-A-002").with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[0].dataScadenza", is("2030-01-08T12:00:00+01:00")));
+        mvc.perform(get("/pendenze").param("idPendenza", "PEND-SCADUTA").with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[0].dataScadenza").doesNotExist());
+    }
+
+    /** NON_PUBBLICATA prevale sulla scadenza dell'opzione, come sulla scadenza della pendenza. */
+    @Test
+    void nonPubblicataPrevaleSuUnOpzioneScaduta() throws Exception {
+        Pendenza p = pendenza("PEND-A-001");
+        p.setDataScadenza(null);
+        p.getOpzionePagamento().setDataScadenza(LocalDate.now(ZoneId.of("Europe/Rome")).minusDays(1));
+        p.getOpzionePagamento().getPosizioneDebitoria()
+                .setDataPubblicazione(LocalDate.now(ZoneId.of("Europe/Rome")).plusDays(3));
+
+        for (String stato : new String[] { "SCADUTO", "NON_ESEGUITO" }) {
+            mvc.perform(get("/pendenze").param("idPendenza", "PEND-A-001").param("stato", stato)
+                            .with(httpBasic(PRINCIPAL, PASSWORD)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.results", empty()));
+        }
+        mvc.perform(get("/pendenze").param("idPendenza", "PEND-A-001").param("stato", "NON_PUBBLICATA")
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[*].idPendenza", contains("PEND-A-001")));
     }
 
     /** NON_PUBBLICATA: pubblicazione futura sulla posizione. Prevale su NON_ESEGUITO e su SCADUTO. */

@@ -42,7 +42,7 @@ class StampePayloadContractTest {
 
     private static final String SPEC = "/openapi/govpay-stampe.yaml";
 
-    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper();
+    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper(null);
     private final ObjectMapper json = JsonMapper.builder().findAndAddModules().build();
 
     @Test
@@ -222,7 +222,7 @@ class StampePayloadContractTest {
         p.setIuv("123456789012345");
         p.setNumeroAvviso("001123456789012345");
         p.setImporto(100.0);
-        p.setDataScadenzaAvviso(OffsetDateTime.now().plusDays(30));
+        p.setDataScadenza(OffsetDateTime.now().plusDays(30));
         p.setCausaleVersamento("Pagamento di test");
         opzione.addPendenza(p);
         return p;

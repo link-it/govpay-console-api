@@ -166,7 +166,7 @@ public final class PendenzaV3Fixtures {
         pendenza.setCausaleVersamento("Causale per " + dati.idPendenza());
         pendenza.setDirezione("Dir-X");
         pendenza.setDivisione("Div-Y");
-        pendenza.setDataScadenzaAvviso(dati.dataScadenza());
+        pendenza.setDataScadenza(dati.dataScadenza());
         pendenza.setDatiAllegati(dati.datiAllegati());
         pendenza.setProprieta(dati.proprieta());
         pendenza.setDataCreazione(riferimento);

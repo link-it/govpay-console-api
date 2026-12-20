@@ -741,7 +741,7 @@ class AvvisoIntegrationTest {
     @Test
     void jsonConScadenzaPassataEScaduto() throws Exception {
         Pendenza p = newPendenzaConAvviso("PEND-SCAD", "012345678901234567");
-        p.setDataScadenzaAvviso(OffsetDateTime.now().minusDays(1));
+        p.setDataScadenza(OffsetDateTime.now().minusDays(1));
 
         mvc.perform(get("/pendenze/" + APP_COD + "/PEND-SCAD/avviso").with(httpBasic(PRINCIPAL, PASSWORD)))
                 .andExpect(status().isOk())

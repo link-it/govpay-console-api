@@ -10,6 +10,8 @@ import java.time.ZoneOffset;
 import java.util.Base64;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import it.govpay.console.model.PersonalizzazioneAvviso;
 import it.govpay.console.entity.Dominio;
@@ -31,7 +33,7 @@ import it.govpay.stampe.client.model.ThresholdType;
 
 class AvvisoPdfPayloadMapperTest {
 
-    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper();
+    private final AvvisoPdfPayloadMapper mapper = new AvvisoPdfPayloadMapper(null);
 
     private static Dominio dominio() {
         Stazione stazione = new Stazione();
@@ -366,7 +368,7 @@ class AvvisoPdfPayloadMapperTest {
     @Test
     void dueDateEQuellaDellaPendenza() {
         Pendenza p = pendenza();
-        p.setDataScadenzaAvviso(OffsetDateTime.of(2026, 9, 30, 12, 0, 0, 0, ZoneOffset.UTC));
+        p.setDataScadenza(OffsetDateTime.of(2026, 9, 30, 12, 0, 0, 0, ZoneOffset.UTC));
         p.getOpzionePagamento().setDataScadenza(LocalDate.of(2026, 12, 31));
 
         PaymentNotice notice = notice(p, dominio(), null);
@@ -389,6 +391,99 @@ class AvvisoPdfPayloadMapperTest {
         PaymentNotice notice = notice(pendenza(), dominio(), null);
 
         assertThat(notice.getFull().getDueDate()).isNull();
+    }
+
+    // --- precedenza della data dell'avviso ---
+
+    /** Pendenza con tutte le date: validita' 31/10, scadenza 30/09, opzione 31/12, creazione 10/01. */
+    private static Pendenza pendenzaConDate(String proprieta) {
+        Pendenza p = pendenza();
+        p.setProprieta(proprieta);
+        p.setDataValidita(OffsetDateTime.of(2026, 10, 31, 12, 0, 0, 0, ZoneOffset.UTC));
+        p.setDataScadenza(OffsetDateTime.of(2026, 9, 30, 12, 0, 0, 0, ZoneOffset.UTC));
+        p.getOpzionePagamento().setDataScadenza(LocalDate.of(2026, 12, 31));
+        p.setDataCreazione(OffsetDateTime.of(2026, 1, 10, 12, 0, 0, 0, ZoneOffset.UTC));
+        return p;
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', nullValues = "-", value = {
+            "-                                                                      | 2026-10-31",
+            "{}                                                                     | 2026-10-31",
+            "{\"dataScandenzaAvviso\":\"2026-08-15\"}                               | 2026-08-15",
+            "{\"dataScandenzaAvviso\":[2026,8,15]}                                  | 2026-08-15",
+            "{\"dataScandenzaAvviso\":\"2026-08-15T00:00:00+01:00\"}                | 2026-08-15",
+            "{\"dataScandenzaAvviso\":\"2026-08-15T00:00:00.000+0100\"}             | 2026-08-15",
+            "{\"dataScandenzaAvviso\":1806444000000}                                | 2027-03-31",
+            "{\"dataScandenzaAvviso\":1806443999999}                                | 2027-03-30",
+            "{\"dataScandenzaAvviso\":\"2026-02-30\"}                               | 2026-10-31",
+            "{\"nascondiDataScadenzaAvviso\":true}                                  | -",
+            "{\"nascondiDataScadenzaAvviso\":true,\"dataScandenzaAvviso\":\"2026-08-15\"} | -",
+            "{\"nascondiDataScadenzaAvviso\":false,\"dataScandenzaAvviso\":\"2026-08-15\"} | 2026-08-15"
+    })
+    void dueDateSegueLaPrecedenzaDelleProprieta(String proprieta, LocalDate atteso) {
+        PaymentNotice notice = notice(pendenzaConDate(proprieta), dominio(), null);
+
+        assertThat(notice.getFull().getDueDate()).isEqualTo(atteso);
+    }
+
+    @Test
+    void dueDateScalaDallaValiditaAllaScadenzaDellaPendenzaAllOpzioneAiGiorni() {
+        Pendenza p = pendenzaConDate(null);
+        p.setDataValidita(null);
+        assertThat(notice(p, dominio(), null).getFull().getDueDate()).isEqualTo(LocalDate.of(2026, 9, 30));
+
+        p.setDataScadenza(null);
+        assertThat(notice(p, dominio(), null).getFull().getDueDate()).isEqualTo(LocalDate.of(2026, 12, 31));
+
+        p.getOpzionePagamento().setDataScadenza(null);
+        assertThat(notice(p, dominio(), null).getFull().getDueDate()).isNull();
+        assertThat(new AvvisoPdfPayloadMapper(10).toPaymentNotice(p, dominio(), null, null).getFull().getDueDate())
+                .isEqualTo(LocalDate.of(2026, 1, 20));
+    }
+
+    @Test
+    void giorniNonValidiSonoIgnorati() {
+        Pendenza p = pendenzaConDate(null);
+        p.setDataValidita(null);
+        p.setDataScadenza(null);
+        p.getOpzionePagamento().setDataScadenza(null);
+
+        assertThat(new AvvisoPdfPayloadMapper(0).toPaymentNotice(p, dominio(), null, null).getFull().getDueDate())
+                .isNull();
+    }
+
+    @Test
+    void dueDateESempreNelFusoEuropeRome() {
+        Pendenza p = pendenza();
+        p.setDataScadenza(OffsetDateTime.of(2026, 9, 30, 22, 30, 0, 0, ZoneOffset.UTC));
+
+        assertThat(notice(p, dominio(), null).getFull().getDueDate()).isEqualTo(LocalDate.of(2026, 10, 1));
+    }
+
+    @Test
+    void ilFlagTogliLaDataAncheConBollettinoPostaleEBilingue() {
+        Pendenza p = pendenzaConDate("{\"nascondiDataScadenzaAvviso\":true}");
+
+        PaymentNotice notice = mapper.toPaymentNotice(p, dominio(), iban("IT60X0542811101000000123456", true),
+                personalizzazione(LinguaSecondaria.EN, "TARI payment 2026", null, null));
+
+        assertThat(notice.getPostal()).isTrue();
+        assertThat(notice.getSecondLanguage().getBilinguism()).isTrue();
+        assertThat(notice.getFull().getDueDate()).isNull();
+    }
+
+    @Test
+    void ilFlagTogliLaDataDelPagamentoRidotto() {
+        Pendenza p = pendenzaConDate("{\"nascondiDataScadenzaAvviso\":true}");
+        p.getOpzionePagamento().setTipologia(TipologiaOpzionePagamento.SOLUZIONE_UNICA_ENTRO);
+        p.getOpzionePagamento().setGiorni(5);
+
+        assertThat(notice(p, dominio(), null).getReducedPayments().get(0).getDueDate()).isNull();
+
+        p.setProprieta(null);
+        assertThat(notice(p, dominio(), null).getReducedPayments().get(0).getDueDate())
+                .isEqualTo(LocalDate.of(2026, 10, 31));
     }
 
     // --- opzioni con soglia temporale ---
