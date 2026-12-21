@@ -1,5 +1,24 @@
 # Release Notes
 
+## 1.0.2 — 2026-12-21
+
+Versione correttiva per la linea GovPay 3.10: il cookie di sessione puo' avere un nome proprio, cosi' console e portale pubblicati sullo stesso host non si sovrascrivono la sessione, e con govpay-common-auth 1.0.4 il logout dalla console funziona.
+
+### Correzioni — cookie di sessione configurabile (#183)
+- Nuova proprieta' `server.servlet.session.cookie.name` (variabile `SESSION_COOKIE_NAME`, default `JSESSIONID`). Con console-api e portal-api sullo stesso host dietro un reverse proxy i due cookie `JSESSIONID` con `Path=/` coincidevano e il login in un'applicazione chiudeva la sessione dell'altra (`401` o `403`).
+- Nome, path e dominio del cookie di sessione valgono anche nel deploy war (`SessionCookieConfigInitializer`).
+- Il logout cancella il cookie di sessione con il nome, il path e il dominio configurati e non tocca il `JSESSIONID` di altre applicazioni.
+
+### Correzioni — logout e scritture con sessione (govpay-common-auth 1.0.4)
+- Il token CSRF rimandato dalla console Angular con il valore del cookie `XSRF-TOKEN` e' accettato: prima logout e scritture con sessione rispondevano `403` e il logout non invalidava la sessione.
+
+### Compatibilita'
+- govpay-common-auth 1.0.4 (era 1.0.3). Nessun cambio di Java, Spring Boot (parent govpay-bom 2.0.6) e govpay-common 2.0.5.
+- Senza configurazione il cookie si chiama ancora `JSESSIONID`: nulla cambia per chi pubblica la console da sola.
+
+### Migrazione
+- Se sullo stesso host ci sono anche govpay-portal-api o altre applicazioni con il cookie `JSESSIONID` alla radice, impostare un nome proprio, per esempio `SESSION_COOKIE_NAME=GOVPAY_CONSOLE_SESSIONID` (README, "Cookie di sessione con piu' API sullo stesso host").
+
 ## 1.0.1 — 2026-12-16
 
 Versione correttiva per la linea GovPay 3.10: risolve le segnalazioni della scansione ZAP e allinea alle regole del core (API Backoffice) le validazioni di anagrafiche e connettori.

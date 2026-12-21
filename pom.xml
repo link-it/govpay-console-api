@@ -13,7 +13,7 @@
 
     <groupId>it.govpay</groupId>
     <artifactId>govpay-console-api</artifactId>
-    <version>1.0.1</version>
+    <version>1.0.2</version>
     <packaging>${packaging.type}</packaging>
 
     <name>GovPay Console API</name>
@@ -24,7 +24,7 @@
         <govpay-common.version>2.0.5</govpay-common.version>
 
         <!-- govpay-common-auth (not in BOM) -->
-        <govpay-common-auth.version>1.0.3</govpay-common-auth.version>
+        <govpay-common-auth.version>1.0.4</govpay-common-auth.version>
 
         <!-- mime-util (not in BOM) -->
         <mime-util.version>2.1.3</mime-util.version>

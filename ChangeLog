@@ -1,4 +1,27 @@
+2026-12-21  Giuliano Pintori <pintori@link.it>
+
+	* [Release] Avanzata la versione del progetto da 1.0.2-SNAPSHOT a 1.0.2.
+	Aggiornati pom.xml, ChangeLog e RELEASE_NOTES.md.
+
+2026-12-18  Giuliano Pintori <pintori@link.it>
+
+	* [Dipendenze] govpay-common-auth 1.0.4 (era 1.0.3): il token CSRF
+	rimandato dalla console Angular con il valore del cookie XSRF-TOKEN e'
+	accettato (prima logout e scritture con sessione rispondevano 403 e il
+	logout non invalidava la sessione, govpay-common-auth#17); il logout
+	cancella il cookie di sessione con nome, path e dominio effettivi
+	(govpay-common-auth#16).
+
+	* [Sicurezza] Nome del cookie di sessione configurabile (#183):
+	server.servlet.session.cookie.name con la variabile SESSION_COOKIE_NAME
+	(default JSESSIONID). Nome, path e dominio si applicano anche nel deploy
+	war (SessionCookieConfigInitializer). README: come dare un nome proprio
+	al cookie quando console e portale sono sullo stesso host.
+
 2026-12-16  Giuliano Pintori <pintori@link.it>
+
+	* [Release] Avanzata la versione del progetto da 1.0.1 a 1.0.2-SNAPSHOT
+	per lo sviluppo successivo al rilascio della 1.0.1.
 
 	* [Release] Avanzata la versione del progetto da 1.0.1-SNAPSHOT a 1.0.1.
 	File aggiornati: pom.xml, ChangeLog, RELEASE_NOTES.md.
