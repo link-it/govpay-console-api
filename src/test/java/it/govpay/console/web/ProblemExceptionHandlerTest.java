@@ -86,6 +86,15 @@ class ProblemExceptionHandlerTest {
     }
 
     @Test
+    void getOnWriteOnlyEndpointReturns405() throws Exception {
+        mockMvc.perform(get("/impostazioni/mail/server/password"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().contentType(PROBLEM_JSON))
+                .andExpect(header().string("Allow", org.hamcrest.Matchers.containsString("PUT")))
+                .andExpect(jsonPath("$.status", is(405)));
+    }
+
+    @Test
     void ifMatchMismatchReturns412() throws Exception {
         mockMvc.perform(get("/_test-problem/optimistic-lock"))
                 .andExpect(status().isPreconditionFailed())

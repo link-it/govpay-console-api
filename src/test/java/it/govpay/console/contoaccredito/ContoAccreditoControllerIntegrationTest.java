@@ -262,6 +262,16 @@ class ContoAccreditoControllerIntegrationTest {
     // --- Create ---
 
     @Test
+    void createWithBicNonValidoReturns400() throws Exception {
+        String body = """
+                {"ibanAccredito":"IT60X0542811101000000000011","postale":false,"abilitato":true,"bic":"UNCR1TMM"}""";
+        mvc.perform(post("/domini/" + ID_DOMINIO + "/contiAccredito").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("bic")));
+    }
+
+    @Test
     void createReturns201AndPersists() throws Exception {
         String body = """
                 {"ibanAccredito":"IT60X0542811101000000000010","postale":false,"abilitato":true,

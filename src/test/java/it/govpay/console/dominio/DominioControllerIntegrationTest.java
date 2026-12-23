@@ -56,7 +56,7 @@ class DominioControllerIntegrationTest {
 
     private static final String PRINCIPAL = "operatore1";
     private static final String PASSWORD = "secret";
-    private static final String COD_STAZIONE = "STAZ01";
+    private static final String COD_STAZIONE = "01234567890_01";
 
     private static final MediaType JSON_PATCH = MediaType.valueOf("application/json-patch+json");
 
@@ -296,7 +296,7 @@ class DominioControllerIntegrationTest {
     @Test
     void filterByIdStazioneExact() throws Exception {
         Stazione altra = new Stazione();
-        altra.setCodStazione("STAZ02");
+        altra.setCodStazione("01234567890_02");
         altra.setPassword("");
         altra.setApplicationCode(1);
         altra.setVersione("V2");
@@ -387,7 +387,7 @@ class DominioControllerIntegrationTest {
     void createPersistsEveryAnagraficaFieldOnItsOwnColumn() throws Exception {
         String body = """
                 {"idDominio":"12345678911","ragioneSociale":"RS-val","gln":"0011223344556",
-                 "idStazione":"STAZ01","abilitato":true,"scaricaFr":true,
+                 "idStazione":"01234567890_01","abilitato":true,"scaricaFr":true,
                  "indirizzo":"IND-val","civico":"CIV-val","cap":"12345","localita":"LOC-val",
                  "provincia":"PR","nazione":"NZ","email":"email@val.it","pec":"pec@val.it",
                  "tel":"TEL-val","fax":"FAX-val","web":"WEB-val","area":"AREA-val",
@@ -418,7 +418,7 @@ class DominioControllerIntegrationTest {
     void createReturns201AndPersistsEcAnagrafica() throws Exception {
         String body = """
                 {"idDominio":"12345678910","ragioneSociale":"Comune Delta","gln":"0011223344556",
-                 "idStazione":"STAZ01","abilitato":true,"scaricaFr":true,
+                 "idStazione":"01234567890_01","abilitato":true,"scaricaFr":true,
                  "indirizzo":"Corso Italia","cap":"00100","email":"d@delta.it","auxDigit":3,"segregationCode":8}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -441,27 +441,37 @@ class DominioControllerIntegrationTest {
     @Test
     void createDuplicateReturns409() throws Exception {
         String body = """
-                {"idDominio":"12345678901","ragioneSociale":"Dup","gln":"1234567890123","idStazione":"STAZ01","abilitato":true,"scaricaFr":true}""";
+                {"idDominio":"12345678901","ragioneSociale":"Dup","gln":"1234567890123","idStazione":"01234567890_01","abilitato":true,"scaricaFr":true}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict());
     }
 
     @Test
+    void createWithIdStazioneFuoriPatternReturns400() throws Exception {
+        String body = """
+                {"idDominio":"12345678910","ragioneSociale":"X","gln":"1234567890123","idStazione":"STAZ01","abilitato":true,"scaricaFr":true}""";
+        mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("idStazione")));
+    }
+
+    @Test
     void createWithUnknownStazioneReturns422() throws Exception {
         String body = """
-                {"idDominio":"12345678910","ragioneSociale":"X","gln":"1234567890123","idStazione":"NOPE","abilitato":true,"scaricaFr":true}""";
+                {"idDominio":"12345678910","ragioneSociale":"X","gln":"1234567890123","idStazione":"01234567890_99","abilitato":true,"scaricaFr":true}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(content().contentType("application/problem+json"))
-                .andExpect(jsonPath("$.detail", containsString("NOPE")));
+                .andExpect(jsonPath("$.detail", containsString("01234567890_99")));
     }
 
     @Test
     void createAuxDigit3WithoutSegregationReturns422() throws Exception {
         String body = """
-                {"idDominio":"12345678910","ragioneSociale":"X","gln":"1234567890123","idStazione":"STAZ01",
+                {"idDominio":"12345678910","ragioneSociale":"X","gln":"1234567890123","idStazione":"01234567890_01",
                  "abilitato":true,"scaricaFr":true,"auxDigit":3}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -474,7 +484,7 @@ class DominioControllerIntegrationTest {
     void createWithMalformedIuvPrefixReturns400() throws Exception {
         // "ABC%(a)" non rispetta il pattern sintattico dei placeholder -> Bean Validation 400.
         String body = """
-                {"idDominio":"12345678910","ragioneSociale":"X","gln":"1234567890123","idStazione":"STAZ01",
+                {"idDominio":"12345678910","ragioneSociale":"X","gln":"1234567890123","idStazione":"01234567890_01",
                  "abilitato":true,"scaricaFr":true,"iuvPrefix":"ABC%(a)"}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -485,7 +495,7 @@ class DominioControllerIntegrationTest {
     void createWithTooLongIuvPrefixReturns422() throws Exception {
         // Sintatticamente valido (sole cifre) ma genera un prefisso di 14 cifre -> semantica 422.
         String body = """
-                {"idDominio":"12345678910","ragioneSociale":"X","gln":"1234567890123","idStazione":"STAZ01",
+                {"idDominio":"12345678910","ragioneSociale":"X","gln":"1234567890123","idStazione":"01234567890_01",
                  "abilitato":true,"scaricaFr":true,"iuvPrefix":"12345678901234"}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -496,7 +506,7 @@ class DominioControllerIntegrationTest {
     @Test
     void createInvalidGlnReturns400() throws Exception {
         String body = """
-                {"idDominio":"12345678910","ragioneSociale":"X","gln":"abc","idStazione":"STAZ01","abilitato":true,"scaricaFr":true}""";
+                {"idDominio":"12345678910","ragioneSociale":"X","gln":"abc","idStazione":"01234567890_01","abilitato":true,"scaricaFr":true}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
@@ -505,7 +515,7 @@ class DominioControllerIntegrationTest {
     @Test
     void createSegregationCodeOutOfRangeReturns400() throws Exception {
         String body = """
-                {"idDominio":"12345678910","ragioneSociale":"X","gln":"1234567890123","idStazione":"STAZ01",
+                {"idDominio":"12345678910","ragioneSociale":"X","gln":"1234567890123","idStazione":"01234567890_01",
                  "abilitato":true,"scaricaFr":true,"auxDigit":3,"segregationCode":99}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -524,6 +534,24 @@ class DominioControllerIntegrationTest {
                 .andExpect(jsonPath("$.idStazione").doesNotExist())
                 .andExpect(jsonPath("$.riferimentoIntermediario").doesNotExist())
                 .andExpect(jsonPath("$.auxDigit").doesNotExist());
+    }
+
+    @Test
+    void patchConEmailNonValidaReturns400() throws Exception {
+        String create = """
+                {"idDominio":"12345678911","ragioneSociale":"Mail","abilitato":true,
+                 "scaricaFr":false,"intermediato":false}""";
+        mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON).content(create))
+                .andExpect(status().isCreated());
+
+        String etag = currentEtag("12345678911");
+        String p = """
+                [{"op":"add","path":"/email","value":"non-una-mail"}]""";
+        mvc.perform(patch("/domini/12345678911").with(httpBasic(PRINCIPAL, PASSWORD))
+                        .header("If-Match", etag)
+                        .contentType(JSON_PATCH).content(p))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -562,7 +590,7 @@ class DominioControllerIntegrationTest {
     @Test
     void createIntermediatoWithoutGlnReturns422() throws Exception {
         String body = """
-                {"idDominio":"12345678910","ragioneSociale":"X","idStazione":"STAZ01","abilitato":true,"scaricaFr":true}""";
+                {"idDominio":"12345678910","ragioneSociale":"X","idStazione":"01234567890_01","abilitato":true,"scaricaFr":true}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isUnprocessableEntity())
@@ -572,7 +600,7 @@ class DominioControllerIntegrationTest {
     @Test
     void createWithNumericIuvPrefixSucceeds() throws Exception {
         String body = """
-                {"idDominio":"12345678910","ragioneSociale":"X","gln":"1234567890123","idStazione":"STAZ01",
+                {"idDominio":"12345678910","ragioneSociale":"X","gln":"1234567890123","idStazione":"01234567890_01",
                  "abilitato":true,"scaricaFr":true,"iuvPrefix":"%(y)%(a)"}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -582,7 +610,7 @@ class DominioControllerIntegrationTest {
     @Test
     void createWithMissingRequiredReturns400() throws Exception {
         String body = """
-                {"idDominio":"12345678910","gln":"1234567890123","idStazione":"STAZ01","abilitato":true,"scaricaFr":true}""";
+                {"idDominio":"12345678910","gln":"1234567890123","idStazione":"01234567890_01","abilitato":true,"scaricaFr":true}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
@@ -591,7 +619,7 @@ class DominioControllerIntegrationTest {
     @Test
     void createInvalidIdDominioReturns400() throws Exception {
         String body = """
-                {"idDominio":"ABC","ragioneSociale":"X","gln":"1234567890123","idStazione":"STAZ01","abilitato":true,"scaricaFr":true}""";
+                {"idDominio":"ABC","ragioneSociale":"X","gln":"1234567890123","idStazione":"01234567890_01","abilitato":true,"scaricaFr":true}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
@@ -601,7 +629,7 @@ class DominioControllerIntegrationTest {
     void createWritesAudit() throws Exception {
         long before = countAudit("DOMINIO_CREATE");
         String body = """
-                {"idDominio":"12345678920","ragioneSociale":"Aud","gln":"1234567890123","idStazione":"STAZ01","abilitato":true,"scaricaFr":true}""";
+                {"idDominio":"12345678920","ragioneSociale":"Aud","gln":"1234567890123","idStazione":"01234567890_01","abilitato":true,"scaricaFr":true}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated());
@@ -614,7 +642,7 @@ class DominioControllerIntegrationTest {
     void replaceUpdatesDominioAndEc() throws Exception {
         String etag = currentEtag("12345678901");
         String body = """
-                {"ragioneSociale":"Comune Alfa Agg","gln":"1234567890123","idStazione":"STAZ01","abilitato":false,"scaricaFr":false,
+                {"ragioneSociale":"Comune Alfa Agg","gln":"1234567890123","idStazione":"01234567890_01","abilitato":false,"scaricaFr":false,
                  "indirizzo":"Nuova Via","localita":"Roma"}""";
         String newEtag = mvc.perform(put("/domini/12345678901").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", etag)
@@ -631,7 +659,7 @@ class DominioControllerIntegrationTest {
     @Test
     void replaceWithoutIfMatchReturns428() throws Exception {
         String body = """
-                {"ragioneSociale":"X","gln":"1234567890123","idStazione":"STAZ01","abilitato":true,"scaricaFr":true}""";
+                {"ragioneSociale":"X","gln":"1234567890123","idStazione":"01234567890_01","abilitato":true,"scaricaFr":true}""";
         mvc.perform(put("/domini/12345678901").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isPreconditionRequired());
@@ -640,7 +668,7 @@ class DominioControllerIntegrationTest {
     @Test
     void replaceWithWrongIfMatchReturns412() throws Exception {
         String body = """
-                {"ragioneSociale":"X","gln":"1234567890123","idStazione":"STAZ01","abilitato":true,"scaricaFr":true}""";
+                {"ragioneSociale":"X","gln":"1234567890123","idStazione":"01234567890_01","abilitato":true,"scaricaFr":true}""";
         mvc.perform(put("/domini/12345678901").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", "\"deadbeef\"")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -650,7 +678,7 @@ class DominioControllerIntegrationTest {
     @Test
     void replaceUnknownReturns404() throws Exception {
         String body = """
-                {"ragioneSociale":"X","gln":"1234567890123","idStazione":"STAZ01","abilitato":true,"scaricaFr":true}""";
+                {"ragioneSociale":"X","gln":"1234567890123","idStazione":"01234567890_01","abilitato":true,"scaricaFr":true}""";
         mvc.perform(put("/domini/99999999999").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", "*")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -661,7 +689,7 @@ class DominioControllerIntegrationTest {
     void createWithPagamentoSitoPersistsIt() throws Exception {
         String body = """
                 {"idDominio":"12345678912","ragioneSociale":"Comune Sito","gln":"0011223344556",
-                 "idStazione":"STAZ01","abilitato":true,"scaricaFr":true,"pagamentoSito":true}""";
+                 "idStazione":"01234567890_01","abilitato":true,"scaricaFr":true,"pagamentoSito":true}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
@@ -675,7 +703,7 @@ class DominioControllerIntegrationTest {
     void createWithoutPagamentoSitoDefaultsToFalse() throws Exception {
         String body = """
                 {"idDominio":"12345678913","ragioneSociale":"Comune Senza Sito","gln":"0011223344556",
-                 "idStazione":"STAZ01","abilitato":true,"scaricaFr":true}""";
+                 "idStazione":"01234567890_01","abilitato":true,"scaricaFr":true}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
@@ -686,7 +714,7 @@ class DominioControllerIntegrationTest {
     void createWithNonBooleanPagamentoSitoReturns400() throws Exception {
         String body = """
                 {"idDominio":"12345678914","ragioneSociale":"X","gln":"0011223344556",
-                 "idStazione":"STAZ01","abilitato":true,"scaricaFr":true,"pagamentoSito":"boh"}""";
+                 "idStazione":"01234567890_01","abilitato":true,"scaricaFr":true,"pagamentoSito":"boh"}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
@@ -696,7 +724,7 @@ class DominioControllerIntegrationTest {
     @Test
     void replaceWithoutPagamentoSitoResetsItToFalse() throws Exception {
         String body = """
-                {"ragioneSociale":"Comune Alfa","gln":"1234567890123","idStazione":"STAZ01","abilitato":true,"scaricaFr":true,
+                {"ragioneSociale":"Comune Alfa","gln":"1234567890123","idStazione":"01234567890_01","abilitato":true,"scaricaFr":true,
                  "pagamentoSito":true}""";
         mvc.perform(put("/domini/12345678901").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", currentEtag("12345678901"))
@@ -705,7 +733,7 @@ class DominioControllerIntegrationTest {
                 .andExpect(jsonPath("$.pagamentoSito", is(true)));
 
         String senza = """
-                {"ragioneSociale":"Comune Alfa","gln":"1234567890123","idStazione":"STAZ01","abilitato":true,"scaricaFr":true}""";
+                {"ragioneSociale":"Comune Alfa","gln":"1234567890123","idStazione":"01234567890_01","abilitato":true,"scaricaFr":true}""";
         mvc.perform(put("/domini/12345678901").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", currentEtag("12345678901"))
                         .contentType(MediaType.APPLICATION_JSON).content(senza))
