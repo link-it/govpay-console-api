@@ -1,3 +1,24 @@
+2026-12-23  Giuliano Pintori <pintori@link.it>
+
+	* [Sicurezza] #191 Riporto da 3.10.x (1.0.1 e 1.0.2):
+	- #178 pattern del core su idEntrata e idRuolo (creazione), idIntermediario
+	  (11 cifre) e idStazione (<idIntermediario>_<2 cifre>), anche nelle
+	  rappresentazioni e nei parametri di percorso. Il 405 sui metodi non
+	  supportati c'era gia' (handler di 3.11.x, tenuto com'e');
+	- #182 validazioni allineate al core: idTipoPendenza, idEntrata e idRuolo
+	  anche nel percorso, inoltro dei portali, idStazione del dominio;
+	  codiceContabilita, email e pec, bic, codificaIUV a 4 cifre, apiKey App IO
+	  fino a 35 caratteri, anche per i PATCH; connettori di intermediario,
+	  dominio e applicazione validati con ConnettoreValidator (keystore solo
+	  JKS, URL nel formato del core, campi obbligatori se abilitato), con le
+	  correzioni Sonar della 1.0.1;
+	- #183 nome del cookie di sessione configurabile (SESSION_COOKIE_NAME,
+	  anche nel war); il logout lo rimuove con govpay-common-auth 1.1.0, che
+	  ha gia' govpay-common-auth#16 e #17;
+	- .github escluso dall'analisi Sonar.
+	Test del dominio di 3.11.x (pagamentoSito) con idStazione nel formato
+	del core.
+
 2026-12-20  Giuliano Pintori <pintori@link.it>
 
 	* [Avvisi] Data "entro il" dell'avviso PDF con la precedenza condivisa

@@ -689,7 +689,7 @@ class DominioControllerIntegrationTest {
     void createWithPagamentoSitoPersistsIt() throws Exception {
         String body = """
                 {"idDominio":"12345678912","ragioneSociale":"Comune Sito","gln":"0011223344556",
-                 "idStazione":"STAZ01","abilitato":true,"scaricaFr":true,"pagamentoSito":true}""";
+                 "idStazione":"01234567890_01","abilitato":true,"scaricaFr":true,"pagamentoSito":true}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
@@ -703,7 +703,7 @@ class DominioControllerIntegrationTest {
     void createWithoutPagamentoSitoDefaultsToFalse() throws Exception {
         String body = """
                 {"idDominio":"12345678913","ragioneSociale":"Comune Senza Sito","gln":"0011223344556",
-                 "idStazione":"STAZ01","abilitato":true,"scaricaFr":true}""";
+                 "idStazione":"01234567890_01","abilitato":true,"scaricaFr":true}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
@@ -714,7 +714,7 @@ class DominioControllerIntegrationTest {
     void createWithNonBooleanPagamentoSitoReturns400() throws Exception {
         String body = """
                 {"idDominio":"12345678914","ragioneSociale":"X","gln":"0011223344556",
-                 "idStazione":"STAZ01","abilitato":true,"scaricaFr":true,"pagamentoSito":"boh"}""";
+                 "idStazione":"01234567890_01","abilitato":true,"scaricaFr":true,"pagamentoSito":"boh"}""";
         mvc.perform(post("/domini").with(httpBasic(PRINCIPAL, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
@@ -724,7 +724,7 @@ class DominioControllerIntegrationTest {
     @Test
     void replaceWithoutPagamentoSitoResetsItToFalse() throws Exception {
         String body = """
-                {"ragioneSociale":"Comune Alfa","gln":"1234567890123","idStazione":"STAZ01","abilitato":true,"scaricaFr":true,
+                {"ragioneSociale":"Comune Alfa","gln":"1234567890123","idStazione":"01234567890_01","abilitato":true,"scaricaFr":true,
                  "pagamentoSito":true}""";
         mvc.perform(put("/domini/12345678901").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", currentEtag("12345678901"))
@@ -733,7 +733,7 @@ class DominioControllerIntegrationTest {
                 .andExpect(jsonPath("$.pagamentoSito", is(true)));
 
         String senza = """
-                {"ragioneSociale":"Comune Alfa","gln":"1234567890123","idStazione":"STAZ01","abilitato":true,"scaricaFr":true}""";
+                {"ragioneSociale":"Comune Alfa","gln":"1234567890123","idStazione":"01234567890_01","abilitato":true,"scaricaFr":true}""";
         mvc.perform(put("/domini/12345678901").with(httpBasic(PRINCIPAL, PASSWORD))
                         .header("If-Match", currentEtag("12345678901"))
                         .contentType(MediaType.APPLICATION_JSON).content(senza))
