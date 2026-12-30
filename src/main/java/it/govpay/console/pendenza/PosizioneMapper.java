@@ -10,6 +10,8 @@ import it.govpay.console.model.Link;
 import it.govpay.console.model.PendenzaSummary;
 import it.govpay.console.model.PosizioneDebitoria;
 import it.govpay.console.model.PosizioneDebitoriaLinks;
+import it.govpay.console.model.PosizioneDebitoriaSummary;
+import it.govpay.console.model.RiferimentoDebitore;
 import it.govpay.console.soggetto.SoggettoMapper;
 import it.govpay.pendenze.entity.OpzionePagamento;
 import it.govpay.pendenze.entity.PdDebitore;
@@ -28,6 +30,27 @@ class PosizioneMapper {
                                    it.govpay.pendenze.entity.PosizioneDebitoria posizione,
                                    PendenzaAnagrafiche.Pagina pagina, List<DebitorePosizione> debitori) {
         return new PosizioneDebitoria(
+                idA2A,
+                idPosizioneDebitoria,
+                PendenzaMapper.mapDominio(pagina.domini().get(posizione.getIdDominio())),
+                posizione.getDescrizione(),
+                posizione.getDataCreazione(),
+                posizione.getDataUltimoAggiornamento(),
+                debitori,
+                new PosizioneDebitoriaLinks(new Link("/posizioni-debitorie/" + idA2A + "/" + idPosizioneDebitoria + "/avviso")))
+                .unitaOperativa(PendenzaMapper.mapUnitaOperativa(pagina.unitaOperative().get(posizione.getIdUnitaOperativa())))
+                .dataPubblicazione(posizione.getDataPubblicazione());
+    }
+
+    PosizioneDebitoriaSummary toSummary(String idA2A, String idPosizioneDebitoria,
+                                        it.govpay.pendenze.entity.PosizioneDebitoria posizione,
+                                        PendenzaAnagrafiche.Pagina pagina, List<PdDebitore> debitoriAttivi) {
+        List<RiferimentoDebitore> debitori = debitoriAttivi.stream()
+                .map(d -> new RiferimentoDebitore(
+                        RiferimentoDebitore.TipoEnum.valueOf(d.getDebitore().getTipo().name()),
+                        d.getDebitore().getIdentificativo()))
+                .toList();
+        return new PosizioneDebitoriaSummary(
                 idA2A,
                 idPosizioneDebitoria,
                 PendenzaMapper.mapDominio(pagina.domini().get(posizione.getIdDominio())),

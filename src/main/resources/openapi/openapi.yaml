@@ -1908,8 +1908,8 @@ paths:
         Quando `identificativoDebitore` e' valorizzato la richiesta viene registrata in
         `gp_audit` (azione `POSIZIONI_RICERCA_PER_DEBITORE`).
 
-        **Ordinamento** (`sort`): `dataCreazione`, `dataUltimoAggiornamento`,
-        `idPosizioneDebitoria`; default `dataCreazione:desc`.
+        **Ordinamento** via `?sort=campo` (prefisso `-` DESC, `+`/nessuno ASC); campi
+        ammessi: `dataCreazione`, `dataUltimoAggiornamento`. Default `-dataCreazione`.
 
         **Paginazione**: due modalita' mutuamente esclusive.
         - **offset** (default): `?page=N&limit=L`; risposta con `pagination` valorizzato.

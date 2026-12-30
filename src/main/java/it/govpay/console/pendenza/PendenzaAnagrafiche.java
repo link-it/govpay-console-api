@@ -16,6 +16,7 @@ import it.govpay.console.entity.UnitaOperativa;
 import it.govpay.console.repository.ConsoleDominioRepository;
 import it.govpay.console.repository.UnitaOperativaRepository;
 import it.govpay.pendenze.entity.Pendenza;
+import it.govpay.pendenze.entity.PosizioneDebitoria;
 import it.govpay.pendenze.entity.VocePendenza;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -120,6 +121,28 @@ public class PendenzaAnagrafiche {
         Map<Long, String> applicazioni = new HashMap<>(
                 codici("select a.id, a.codApplicazione from Applicazione a where a.id in :ids", idApplicazioni));
         return new Pagina(domini, tipi, unitaOperative, applicazioni);
+    }
+
+    /** Anagrafiche di una pagina di posizioni debitorie: dominio, unita' operativa e applicazione. */
+    Pagina risolviPosizioni(Collection<PosizioneDebitoria> posizioni) {
+        Set<Long> idDomini = new HashSet<>();
+        Set<Long> idUo = new HashSet<>();
+        Set<Long> idApplicazioni = new HashSet<>();
+        for (PosizioneDebitoria posizione : posizioni) {
+            add(idDomini, posizione.getIdDominio());
+            add(idUo, posizione.getIdUnitaOperativa());
+            add(idApplicazioni, posizione.getIdApplicazione());
+        }
+        Map<Long, Dominio> domini = new HashMap<>();
+        if (!idDomini.isEmpty()) {
+            dominioRepository.findAllById(idDomini).forEach(d -> domini.put(d.getId(), d));
+        }
+        Map<Long, UnitaOperativa> unitaOperative = new HashMap<>();
+        if (!idUo.isEmpty()) {
+            unitaOperativaRepository.findAllById(idUo).forEach(u -> unitaOperative.put(u.getId(), u));
+        }
+        return new Pagina(domini, Map.of(), unitaOperative,
+                codici("select a.id, a.codApplicazione from Applicazione a where a.id in :ids", idApplicazioni));
     }
 
     Voci risolviVoci(List<VocePendenza> voci) {
