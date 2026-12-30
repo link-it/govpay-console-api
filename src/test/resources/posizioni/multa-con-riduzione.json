@@ -1,0 +1,56 @@
+{
+  "codDocumento": "VERBALE2026-000123",
+  "idDominio": "12345678901",
+  "descrizione": "Verbale n. 123/2026 - violazione art. 142 CdS",
+  "debitori": [
+    {
+      "soggetto": {
+        "tipo": "F",
+        "identificativo": "BNCLRA75B02H501K",
+        "anagrafica": "Laura Bianchi"
+      },
+      "opzioniPagamento": [
+        {
+          "tipologia": "SOLUZIONE_UNICA_ENTRO",
+          "giorni": 5,
+          "pendenze": [
+            {
+              "idPendenza": "VERBALE2026-000123-RIDOTTA",
+              "idTipoPendenza": "SANZIONE_CDS",
+              "importo": 70.0,
+              "voci": [
+                {
+                  "idVocePendenza": "VERBALE2026-000123-RIDOTTA_1",
+                  "importo": 70.0,
+                  "descrizione": "Sanzione in misura ridotta (-30%), pagamento entro 5 giorni dalla notifica",
+                  "tipoRiferimento": "RIFERIMENTO_ENTRATA",
+                  "codEntrata": "SANZIONE_CDS"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tipologia": "SOLUZIONE_UNICA_OLTRE",
+          "giorni": 5,
+          "pendenze": [
+            {
+              "idPendenza": "VERBALE2026-000123-INTERA",
+              "idTipoPendenza": "SANZIONE_CDS",
+              "importo": 100.0,
+              "voci": [
+                {
+                  "idVocePendenza": "VERBALE2026-000123-INTERA_1",
+                  "importo": 100.0,
+                  "descrizione": "Sanzione in misura intera, pagamento dopo il 5° giorno dalla notifica",
+                  "tipoRiferimento": "RIFERIMENTO_ENTRATA",
+                  "codEntrata": "SANZIONE_CDS"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

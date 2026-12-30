@@ -1,0 +1,84 @@
+{
+  "codDocumento": "IMU2026-000017",
+  "idDominio": "12345678901",
+  "descrizione": "IMU 2026 - immobile in via Garibaldi 5",
+  "debitori": [
+    {
+      "soggetto": {
+        "tipo": "F",
+        "identificativo": "VRDGNN80A01H501W",
+        "anagrafica": "Giovanna Verdi"
+      },
+      "opzioniPagamento": [
+        {
+          "tipologia": "SOLUZIONE_UNICA",
+          "dataScadenza": "2026-06-16",
+          "pendenze": [
+            {
+              "idPendenza": "IMU2026-000017-UNICA",
+              "idTipoPendenza": "IMU",
+              "importo": 600.0,
+              "voci": [
+                {
+                  "idVocePendenza": "IMU2026-000017-UNICA_1",
+                  "importo": 600.0,
+                  "descrizione": "IMU 2026 - saldo unico",
+                  "tipoRiferimento": "RIFERIMENTO_ENTRATA",
+                  "codEntrata": "IMU"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tipologia": "PIANO_RATEALE",
+          "dataScadenza": "2026-12-16",
+          "pendenze": [
+            {
+              "idPendenza": "IMU2026-000017-R1",
+              "idTipoPendenza": "IMU",
+              "importo": 200.0,
+              "voci": [
+                {
+                  "idVocePendenza": "IMU2026-000017-R1_1",
+                  "importo": 200.0,
+                  "descrizione": "IMU 2026 - rata 1 di 3",
+                  "tipoRiferimento": "RIFERIMENTO_ENTRATA",
+                  "codEntrata": "IMU"
+                }
+              ]
+            },
+            {
+              "idPendenza": "IMU2026-000017-R2",
+              "idTipoPendenza": "IMU",
+              "importo": 200.0,
+              "voci": [
+                {
+                  "idVocePendenza": "IMU2026-000017-R2_1",
+                  "importo": 200.0,
+                  "descrizione": "IMU 2026 - rata 2 di 3",
+                  "tipoRiferimento": "RIFERIMENTO_ENTRATA",
+                  "codEntrata": "IMU"
+                }
+              ]
+            },
+            {
+              "idPendenza": "IMU2026-000017-R3",
+              "idTipoPendenza": "IMU",
+              "importo": 200.0,
+              "voci": [
+                {
+                  "idVocePendenza": "IMU2026-000017-R3_1",
+                  "importo": 200.0,
+                  "descrizione": "IMU 2026 - rata 3 di 3",
+                  "tipoRiferimento": "RIFERIMENTO_ENTRATA",
+                  "codEntrata": "IMU"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -51,6 +51,9 @@ import it.govpay.console.security.OperatoreCorrente;
 import it.govpay.console.sla.PrometheusNonRaggiungibileException;
 import it.govpay.console.model.Problem;
 import it.govpay.console.model.ProblemErrorsInner;
+import it.govpay.pendenze.exception.NumeroAvvisoNonValidoException;
+import it.govpay.pendenze.exception.RisorsaGiaEsistenteException;
+import it.govpay.pendenze.exception.ValidazioneNonSuperataException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
@@ -163,6 +166,18 @@ public class ProblemExceptionHandler {
                 ? ex.getMessage()
                 : "Conflitto con lo stato corrente della risorsa.";
         return build(HttpStatus.CONFLICT, detail, request, null, ex);
+    }
+
+    /** Rifiuti di govpay-common-pendenze sulle scritture delle posizioni debitorie. */
+    @ExceptionHandler({ ValidazioneNonSuperataException.class, NumeroAvvisoNonValidoException.class })
+    public ResponseEntity<Problem> handleValidazionePendenze(RuntimeException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request, null, ex);
+    }
+
+    @ExceptionHandler(RisorsaGiaEsistenteException.class)
+    public ResponseEntity<Problem> handleRisorsaGiaEsistente(RisorsaGiaEsistenteException ex,
+                                                             HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), request, null, ex);
     }
 
     @ExceptionHandler(AccessDeniedException.class)

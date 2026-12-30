@@ -151,6 +151,24 @@ public class PosizioneService {
                 idA2A, idPosizioneDebitoria, operatore.principal());
 
         PosizioneGrafo.Caricato caricato = grafo.carica(idA2A, idPosizioneDebitoria);
+        PosizioneDebitoria risposta = dettaglio(idA2A, idPosizioneDebitoria, caricato, operatore);
+
+        Map<String, Object> dettaglio = new HashMap<>();
+        dettaglio.put("idA2A", idA2A);
+        dettaglio.put("idPosizioneDebitoria", idPosizioneDebitoria);
+        dettaglio.put("identificativiDebitori", caricato.pdDebitori().stream()
+                .map(d -> d.getDebitore().getIdentificativo()).toList());
+        auditService.registra(AZIONE_AUDIT_VISUALIZZA, caricato.posizione().getId(), dettaglio, operatore, request);
+        return risposta;
+    }
+
+    /**
+     * Dettaglio della posizione letta, con le sole pendenze visibili all'operatore, senza audit.
+     *
+     * @throws it.govpay.console.web.NotFoundException se nessuna pendenza e' visibile
+     */
+    PosizioneDebitoria dettaglio(String idA2A, String idPosizioneDebitoria, PosizioneGrafo.Caricato caricato,
+                                 OperatoreCorrente operatore) {
         it.govpay.pendenze.entity.PosizioneDebitoria posizione = caricato.posizione();
         PendenzaAnagrafiche.Pagina pagina = caricato.pagina();
 
@@ -175,15 +193,7 @@ public class PosizioneService {
                 .map(d -> mapper.toDebitore(d, opzioniPerDebitore.getOrDefault(d.getId(), List.of())))
                 .toList();
 
-        PosizioneDebitoria risposta = mapper.toPosizione(idA2A, idPosizioneDebitoria, posizione, pagina, debitori);
-
-        Map<String, Object> dettaglio = new HashMap<>();
-        dettaglio.put("idA2A", idA2A);
-        dettaglio.put("idPosizioneDebitoria", idPosizioneDebitoria);
-        dettaglio.put("identificativiDebitori", caricato.pdDebitori().stream()
-                .map(d -> d.getDebitore().getIdentificativo()).toList());
-        auditService.registra(AZIONE_AUDIT_VISUALIZZA, posizione.getId(), dettaglio, operatore, request);
-        return risposta;
+        return mapper.toPosizione(idA2A, idPosizioneDebitoria, posizione, pagina, debitori);
     }
 
     private List<it.govpay.pendenze.entity.PosizioneDebitoria> listOffsetMode(

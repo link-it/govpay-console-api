@@ -1,14 +1,17 @@
 package it.govpay.console.pendenza;
 
+import java.net.URI;
 import java.util.Set;
 
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import it.govpay.console.api.PosizioniDebitorieApi;
 import it.govpay.console.avviso.PosizioneAvvisoService;
 import it.govpay.console.model.ListPosizioniDebitorie200Response;
+import it.govpay.console.model.NuovaPosizioneDebitoria;
 import it.govpay.console.model.PersonalizzazioneAvviso;
 import it.govpay.console.model.PosizioneDebitoria;
 import it.govpay.console.web.ListQueryValidator;
@@ -24,16 +27,21 @@ public class PosizioneController implements PosizioniDebitorieApi {
 
     private static final Set<String> GET_POSIZIONE_QUERY_PARAMS = Set.of();
 
+    private static final Set<String> SCRITTURA_QUERY_PARAMS = Set.of();
+
     private static final Set<String> AVVISO_QUERY_PARAMS = Set.of("idDebitore");
 
     private final PosizioneService service;
+    private final PosizioneScritturaService scritturaService;
     private final PosizioneAvvisoService avvisoService;
     private final HttpServletRequest currentRequest;
     private final HttpServletResponse currentResponse;
 
-    public PosizioneController(PosizioneService service, PosizioneAvvisoService avvisoService,
+    public PosizioneController(PosizioneService service, PosizioneScritturaService scritturaService,
+                               PosizioneAvvisoService avvisoService,
                                HttpServletRequest currentRequest, HttpServletResponse currentResponse) {
         this.service = service;
+        this.scritturaService = scritturaService;
         this.avvisoService = avvisoService;
         this.currentRequest = currentRequest;
         this.currentResponse = currentResponse;
@@ -63,6 +71,18 @@ public class PosizioneController implements PosizioniDebitorieApi {
                 identificativoDebitore,
                 numeroAvviso);
         return ResponseEntity.ok(service.list(query, currentRequest));
+    }
+
+    @Override
+    public ResponseEntity<PosizioneDebitoria> addPosizioneDebitoria(String idA2A,
+                                                                    NuovaPosizioneDebitoria nuovaPosizioneDebitoria) {
+        ListQueryValidator.rejectUnsupported(currentRequest, SCRITTURA_QUERY_PARAMS);
+        PosizioneScritturaService.Creata creata = scritturaService.crea(idA2A, nuovaPosizioneDebitoria, currentRequest);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
+                .path("/{idPosizioneDebitoria}")
+                .buildAndExpand(creata.idPosizioneDebitoria())
+                .toUri();
+        return ResponseEntity.created(location).body(creata.dettaglio());
     }
 
     @Override

@@ -29,7 +29,6 @@ import it.govpay.common.entity.DominioEntity;
 import it.govpay.common.entity.IntermediarioEntity;
 import it.govpay.common.entity.StazioneEntity;
 import it.govpay.common.utils.DateTimePatterns;
-import it.govpay.pendenze.config.GeneratoreIuvAutoConfiguration;
 
 /**
  * Repository scan esteso a {@code it.govpay.common.repository} ma limitato ai
@@ -53,12 +52,17 @@ import it.govpay.pendenze.config.GeneratoreIuvAutoConfiguration;
  * con nomi disambiguati, per non dipendere da una scansione di pacchetto che
  * potrebbe portare altre collisioni non ancora note.
  * <p>
+ * {@code it.govpay.pendenze.iuv} e' nello scan per il generatore IUV della libreria
+ * ({@code GeneratoreIuvAutoConfiguration}), che serve alla creazione delle pendenze
+ * delle posizioni debitorie: IUV e numero avviso dai progressivi di
+ * {@code id_messaggio_relativo}, come il core e pendenze-api.
+ * <p>
  * Entity registrate via {@link #persistenceManagedTypes(ResourceLoader)}
  * invece del piu' semplice {@code @EntityScan(basePackages = "it.govpay.common.entity")}:
  * vedi il commento su quel bean per il motivo.
  */
-@SpringBootApplication(exclude = { UserDetailsServiceAutoConfiguration.class, GeneratoreIuvAutoConfiguration.class },
-        scanBasePackages = { "it.govpay.console", "it.govpay.pendenze.service" })
+@SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class,
+        scanBasePackages = { "it.govpay.console", "it.govpay.pendenze.service", "it.govpay.pendenze.iuv" })
 @EnableJpaRepositories(basePackages = { "it.govpay.console.repository", "it.govpay.pendenze.repository",
         "it.govpay.common.repository" },
         excludeFilters = @Filter(type = FilterType.REGEX,

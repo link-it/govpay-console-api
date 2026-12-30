@@ -1,0 +1,35 @@
+{
+  "codDocumento": "CERT2026-000058",
+  "idDominio": "12345678901",
+  "descrizione": "Diritti di segreteria - certificato di residenza",
+  "debitori": [
+    {
+      "soggetto": {
+        "tipo": "F",
+        "identificativo": "FRRPLA90C41H501Y",
+        "anagrafica": "Paola Ferrari"
+      },
+      "opzioniPagamento": [
+        {
+          "tipologia": "SOLUZIONE_UNICA",
+          "pendenze": [
+            {
+              "idPendenza": "CERT2026-000058-UNICA",
+              "idTipoPendenza": "DIRITTI_SEGRETERIA",
+              "importo": 16.0,
+              "voci": [
+                {
+                  "idVocePendenza": "CERT2026-000058-UNICA_1",
+                  "importo": 16.0,
+                  "descrizione": "Diritti di segreteria - certificato di residenza",
+                  "tipoRiferimento": "RIFERIMENTO_ENTRATA",
+                  "codEntrata": "DIRITTI_SEGRETERIA"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
