@@ -299,6 +299,10 @@ class PosizioneListIntegrationTest {
         PendenzaV3Fixtures.pendenza(em, dati("L-P1", MARIO, null, 1));
         PendenzaV3Fixtures.pendenza(em, dati("L-P2", MARIO, null, 2));
         PendenzaV3Fixtures.pendenza(em, dati("L-P3", MARIO, null, 3));
+        // Il cursore va costruito sulle date rilette dal database (arrotondate ai microsecondi),
+        // non su quelle in memoria con i nanosecondi.
+        em.flush();
+        em.clear();
 
         mvc.perform(get(LISTA).param("idA2A", APP_COD).param("limit", "2").param("total", "true")
                         .with(httpBasic(PRINCIPAL, PASSWORD)))
