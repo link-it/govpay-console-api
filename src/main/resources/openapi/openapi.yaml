@@ -2249,8 +2249,9 @@ paths:
       summary: Aggiunta di un debitore, con le sue opzioni di pagamento, a una posizione esistente.
       description: |
         Aggiunge un debitore con le sue opzioni di pagamento. Valgono le regole della
-        creazione: almeno un'opzione, `identificativo` univoco tra i debitori della
-        posizione. La corrispondenza con le opzioni degli altri debitori non e' verificata.
+        creazione: almeno un'opzione, `identificativo` univoco tra i debitori attivi della
+        posizione (altrimenti 400). La corrispondenza con le opzioni degli altri debitori non
+        e' verificata.
         Si puo' aggiungere un debitore con lo stesso `identificativo` di uno rimosso.
         Rifiutata (409) se la posizione ha gia' un'opzione di pagamento `ATTIVATA`.
 
@@ -2283,7 +2284,7 @@ paths:
         '404':
           $ref: '#/components/responses/Problem404'
         '409':
-          description: La posizione ha gia' un'opzione `ATTIVATA`, l'`identificativo` e' gia' di un debitore attivo, oppure un `idPendenza` e' gia' usato dalla stessa applicazione.
+          description: La posizione ha gia' un'opzione `ATTIVATA`, oppure un `idPendenza` e' gia' usato dalla stessa applicazione.
           content:
             application/problem+json:
               schema:
@@ -2303,7 +2304,8 @@ paths:
         `/soggetto/indirizzo`, `/soggetto/civico`, `/soggetto/cap`, `/soggetto/localita`,
         `/soggetto/provincia`, `/soggetto/nazione`, `/soggetto/email`,
         `/soggetto/cellulare`. `tipo` e `identificativo` non si rimuovono; il nuovo
-        `identificativo` deve restare univoco tra i debitori della posizione. Un debitore
+        `identificativo` deve restare univoco tra i debitori attivi della posizione
+        (altrimenti 400). Un debitore
         rimosso non si aggiorna (404). Le opzioni di pagamento non si aggiornano qui.
 
         ACL: servizio `PENDENZE` in scrittura (altrimenti 403); posizione e pendenze del
@@ -2336,7 +2338,7 @@ paths:
         '404':
           $ref: '#/components/responses/Problem404'
         '409':
-          description: Il nuovo `identificativo` e' gia' di un altro debitore attivo, oppure modifica concorrente.
+          description: Modifica concorrente della posizione.
           content:
             application/problem+json:
               schema:

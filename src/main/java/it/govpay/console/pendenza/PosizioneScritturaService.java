@@ -15,10 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import it.govpay.console.audit.AuditService;
 import it.govpay.console.model.AclServizio;
+import it.govpay.console.model.DebitorePosizione;
 import it.govpay.console.model.JsonPatchOperation;
 import it.govpay.console.model.NuovaOpzionePagamentoDebitore;
 import it.govpay.console.model.NuovaPendenza;
 import it.govpay.console.model.NuovaPosizioneDebitoria;
+import it.govpay.console.model.NuovoDebitorePosizione;
 import it.govpay.console.model.OpzionePagamentoPosizione;
 import it.govpay.console.model.PosizioneDebitoria;
 import it.govpay.console.repository.ConsoleDominioRepository;
@@ -27,6 +29,7 @@ import it.govpay.console.security.CurrentOperatorService;
 import it.govpay.console.security.OperatoreCorrente;
 import it.govpay.console.web.NotFoundException;
 import it.govpay.pendenze.entity.OpzionePagamento;
+import it.govpay.pendenze.entity.PdDebitore;
 import it.govpay.pendenze.identificativo.IdentificatorePosizioneDebitoria;
 import it.govpay.pendenze.model.StatoOpzionePagamento;
 import it.govpay.pendenze.service.PosizioneDebitoriaService;
@@ -49,6 +52,9 @@ public class PosizioneScritturaService {
     public static final String AZIONE_AUDIT_OPZIONE_CREATE = "POSIZIONE_OPZIONE_CREATE";
     public static final String AZIONE_AUDIT_OPZIONE_MODIFICA = "POSIZIONE_OPZIONE_MODIFICA";
     public static final String AZIONE_AUDIT_PENDENZA_CREATE = "POSIZIONE_PENDENZA_CREATE";
+    public static final String AZIONE_AUDIT_DEBITORE_CREATE = "POSIZIONE_DEBITORE_CREATE";
+    public static final String AZIONE_AUDIT_DEBITORE_MODIFICA = "POSIZIONE_DEBITORE_MODIFICA";
+    public static final String AZIONE_AUDIT_DEBITORE_ELIMINA = "POSIZIONE_DEBITORE_ELIMINA";
 
     private static final Logger log = LoggerFactory.getLogger(PosizioneScritturaService.class);
 
@@ -223,6 +229,101 @@ public class PosizioneScritturaService {
         audit.put("idPendenza", creata.getIdPendenza());
         auditService.registra(AZIONE_AUDIT_PENDENZA_CREATE, caricato.posizione().getId(), audit, operatore, request);
         return risposta;
+    }
+
+    /** Aggiunge un debitore con le sue opzioni; i tipi delle nuove pendenze devono essere visibili (403). */
+    @Transactional
+    public DebitorePosizione aggiungiDebitore(String idA2A, String idPosizioneDebitoria, NuovoDebitorePosizione body,
+                                              HttpServletRequest request) {
+        aclAuthorizer.requireScrittura(AclServizio.PENDENZE);
+        OperatoreCorrente operatore = currentOperatorService.get();
+        log.debug("addDebitore idA2A={} idPosizioneDebitoria={} operatore={}",
+                idA2A, idPosizioneDebitoria, operatore.principal());
+
+        PosizioneGrafo.Caricato caricato = caricaVisibile(idA2A, idPosizioneDebitoria, operatore);
+        PdDebitore creato = posizioneDebitoriaService.aggiungiDebitore(idA2A, idPosizioneDebitoria,
+                comandiMapper.toDatiPdDebitore(idA2A, caricato.posizione(), body, operatore));
+        String identificativo = creato.getDebitore().getIdentificativo();
+        DebitorePosizione risposta = debitoreAttivo(ricarica(idA2A, idPosizioneDebitoria, operatore), identificativo);
+
+        Map<String, Object> audit = audit(idA2A, idPosizioneDebitoria);
+        audit.put("identificativoDebitore", identificativo);
+        audit.put("pendenze", creato.getOpzioniPagamento().stream().flatMap(o -> o.getPendenze().stream())
+                .map(it.govpay.pendenze.entity.Pendenza::getIdPendenza).toList());
+        auditService.registra(AZIONE_AUDIT_DEBITORE_CREATE, caricato.posizione().getId(), audit, operatore, request);
+        return risposta;
+    }
+
+    /** PATCH dell'anagrafica di un debitore attivo: tutte le sue pendenze devono essere visibili. */
+    @Transactional
+    public DebitorePosizione aggiornaDebitore(String idA2A, String idPosizioneDebitoria, String identificativoDebitore,
+                                              List<JsonPatchOperation> operazioni, HttpServletRequest request) {
+        aclAuthorizer.requireScrittura(AclServizio.PENDENZE);
+        OperatoreCorrente operatore = currentOperatorService.get();
+        log.debug("updateDebitore idA2A={} idPosizioneDebitoria={} identificativoDebitore={} operatore={}",
+                idA2A, idPosizioneDebitoria, identificativoDebitore, operatore.principal());
+
+        var comando = comandiMapper.toAggiornamentoDebitore(operazioni);
+        PosizioneGrafo.Caricato caricato = caricaBloccata(idA2A, idPosizioneDebitoria);
+        verificaDebitoreVisibile(caricato, idPosizioneDebitoria, identificativoDebitore, operatore);
+        PdDebitore aggiornato = posizioneDebitoriaService.aggiornaDebitore(idA2A, idPosizioneDebitoria,
+                identificativoDebitore, comando);
+        String identificativo = aggiornato.getDebitore().getIdentificativo();
+        DebitorePosizione risposta = debitoreAttivo(ricarica(idA2A, idPosizioneDebitoria, operatore), identificativo);
+
+        Map<String, Object> audit = audit(idA2A, idPosizioneDebitoria);
+        audit.put("identificativoDebitore", identificativoDebitore);
+        audit.put("campi", operazioni.stream().map(JsonPatchOperation::getPath).distinct().toList());
+        auditService.registra(AZIONE_AUDIT_DEBITORE_MODIFICA, caricato.posizione().getId(), audit, operatore, request);
+        return risposta;
+    }
+
+    /** Rimozione logica di un debitore attivo: tutte le sue pendenze devono essere visibili. */
+    @Transactional
+    public void rimuoviDebitore(String idA2A, String idPosizioneDebitoria, String identificativoDebitore,
+                                HttpServletRequest request) {
+        aclAuthorizer.requireScrittura(AclServizio.PENDENZE);
+        OperatoreCorrente operatore = currentOperatorService.get();
+        log.debug("deleteDebitore idA2A={} idPosizioneDebitoria={} identificativoDebitore={} operatore={}",
+                idA2A, idPosizioneDebitoria, identificativoDebitore, operatore.principal());
+
+        PosizioneGrafo.Caricato caricato = caricaBloccata(idA2A, idPosizioneDebitoria);
+        PdDebitore pdDebitore = verificaDebitoreVisibile(caricato, idPosizioneDebitoria, identificativoDebitore,
+                operatore);
+        List<String> pendenze = caricato.opzioni().stream()
+                .filter(o -> o.getPdDebitore().getId().equals(pdDebitore.getId()))
+                .flatMap(o -> o.getPendenze().stream())
+                .map(it.govpay.pendenze.entity.Pendenza::getIdPendenza)
+                .toList();
+        posizioneDebitoriaService.rimuoviDebitore(idA2A, idPosizioneDebitoria, identificativoDebitore);
+
+        Map<String, Object> audit = audit(idA2A, idPosizioneDebitoria);
+        audit.put("identificativoDebitore", identificativoDebitore);
+        audit.put("pendenze", pendenze);
+        auditService.registra(AZIONE_AUDIT_DEBITORE_ELIMINA, caricato.posizione().getId(), audit, operatore, request);
+    }
+
+    /** Debitore attivo con tutte le pendenze visibili; altrimenti 404, come se non esistesse. */
+    private PdDebitore verificaDebitoreVisibile(PosizioneGrafo.Caricato caricato, String idPosizioneDebitoria,
+                                                String identificativoDebitore, OperatoreCorrente operatore) {
+        Map<Long, Boolean> visibili = grafo.visibilita(caricato, operatore);
+        return caricato.pdDebitori().stream()
+                .filter(d -> !d.isRimosso() && d.getDebitore().getIdentificativo().equals(identificativoDebitore))
+                .filter(d -> caricato.opzioni().stream()
+                        .filter(o -> o.getPdDebitore().getId().equals(d.getId()))
+                        .flatMap(o -> o.getPendenze().stream())
+                        .allMatch(p -> visibili.get(p.getId())))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("Debitore non trovato: idPosizioneDebitoria="
+                        + idPosizioneDebitoria + ", identificativoDebitore=" + identificativoDebitore));
+    }
+
+    private static DebitorePosizione debitoreAttivo(PosizioneDebitoria dettaglio, String identificativo) {
+        return dettaglio.getDebitori().stream()
+                .filter(d -> !Boolean.TRUE.equals(d.getRimosso())
+                        && identificativo.equals(d.getSoggetto().getIdentificativo()))
+                .findFirst()
+                .orElseThrow();
     }
 
     /** Blocca la posizione e poi la legge: il blocco va preso prima di caricarne le entita'. */

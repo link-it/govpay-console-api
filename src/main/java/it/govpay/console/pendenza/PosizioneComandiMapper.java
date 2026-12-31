@@ -5,7 +5,9 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -52,8 +54,10 @@ import it.govpay.console.security.PendenzaVisibilita;
 import it.govpay.console.web.BadRequestException;
 import it.govpay.console.web.NotFoundException;
 import it.govpay.pendenze.comando.AggiornamentoPosizioneDebitoria;
+import it.govpay.pendenze.comando.DatiAggiornamentoDebitore;
 import it.govpay.pendenze.comando.DatiOpzionePagamento;
 import it.govpay.pendenze.comando.DatiOpzionePagamentoDebitore;
+import it.govpay.pendenze.comando.DatiPdDebitore;
 import it.govpay.pendenze.comando.DatiPendenza;
 import it.govpay.pendenze.comando.DatiPosizioneDebitoria;
 import it.govpay.pendenze.comando.ModificaCampo;
@@ -68,6 +72,8 @@ import it.govpay.pendenze.model.StatoOpzionePagamento;
 import it.govpay.pendenze.model.StatoVocePendenza;
 import it.govpay.pendenze.model.TipoSoggetto;
 import it.govpay.pendenze.model.TipologiaOpzionePagamento;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 
 /**
  * Converte i corpi delle richieste di scrittura delle posizioni debitorie (schemi ripresi da
@@ -92,6 +98,7 @@ class PosizioneComandiMapper {
     private final TributoRepository tributoRepository;
     private final IbanAccreditoRepository ibanAccreditoRepository;
     private final Clock clock;
+    private final Validator validator;
 
     PosizioneComandiMapper(ConsoleApplicazioneRepository applicazioneRepository,
                            ConsoleDominioRepository dominioRepository,
@@ -100,7 +107,8 @@ class PosizioneComandiMapper {
                            TipoTributoRepository tipoTributoRepository,
                            TributoRepository tributoRepository,
                            IbanAccreditoRepository ibanAccreditoRepository,
-                           Clock clock) {
+                           Clock clock,
+                           Validator validator) {
         this.applicazioneRepository = applicazioneRepository;
         this.dominioRepository = dominioRepository;
         this.unitaOperativaRepository = unitaOperativaRepository;
@@ -109,6 +117,7 @@ class PosizioneComandiMapper {
         this.tributoRepository = tributoRepository;
         this.ibanAccreditoRepository = ibanAccreditoRepository;
         this.clock = clock;
+        this.validator = validator;
     }
 
     /** Contesto di una conversione: applicazione, dominio e unita' operativa della posizione, operatore. */
@@ -151,6 +160,12 @@ class PosizioneComandiMapper {
     /** Nuova pendenza di un'opzione esistente, nel dominio e nell'unita' operativa della posizione. */
     DatiPendenza toPendenza(String idA2A, PosizioneDebitoria posizione, NuovaPendenza dto, OperatoreCorrente operatore) {
         return DatiPendenza.da(toPendenza(dto, contesto(idA2A, posizione, operatore)));
+    }
+
+    /** Nuovo debitore di una posizione esistente, con le sue opzioni. */
+    DatiPdDebitore toDatiPdDebitore(String idA2A, PosizioneDebitoria posizione, NuovoDebitorePosizione dto,
+                                    OperatoreCorrente operatore) {
+        return DatiPdDebitore.da(toPdDebitore(dto, contesto(idA2A, posizione, operatore)));
     }
 
     private Contesto contesto(String idA2A, PosizioneDebitoria posizione, OperatoreCorrente operatore) {
@@ -241,6 +256,60 @@ class PosizioneComandiMapper {
             }
         }
         return new ModificaOpzione(null, sendAbilitato, sendNav);
+    }
+
+    /**
+     * PATCH di un debitore: i campi di {@code /soggetto}. {@code tipo} e {@code identificativo} non si
+     * rimuovono, gli altri si azzerano con {@code remove}. Valgono i vincoli di {@code NuovoSoggetto}.
+     */
+    DatiAggiornamentoDebitore toAggiornamentoDebitore(List<JsonPatchOperation> operazioni) {
+        Map<String, ModificaCampo<String>> campi = new HashMap<>();
+        ModificaCampo<TipoSoggetto> tipo = ModificaCampo.invariato();
+        for (JsonPatchOperation operazione : operazioni) {
+            verificaOperazione(operazione);
+            String campo = operazione.getPath().startsWith("/soggetto/")
+                    ? operazione.getPath().substring("/soggetto/".length()) : "";
+            switch (campo) {
+                case "tipo", "identificativo" -> {
+                    if (operazione.getOp() == JsonPatchOperation.OpEnum.REMOVE) {
+                        throw new BadRequestException("'" + campo + "' e' obbligatorio: non si puo' rimuovere.");
+                    }
+                    String valore = valoreTesto(operazione, campo);
+                    if ("tipo".equals(campo)) {
+                        if (!"F".equals(valore) && !"G".equals(valore)) {
+                            throw new BadRequestException("'tipo' ammette solo 'F' o 'G'.");
+                        }
+                        tipo = ModificaCampo.imposta(TipoSoggetto.valueOf(valore));
+                    } else {
+                        campi.put(campo, ModificaCampo.imposta(validaSoggetto(campo, valore)));
+                    }
+                }
+                case "anagrafica", "indirizzo", "civico", "cap", "localita", "provincia", "nazione", "email",
+                     "cellulare" -> campi.put(campo, ModificaCampo.imposta(
+                        operazione.getOp() == JsonPatchOperation.OpEnum.REMOVE
+                                ? null : validaSoggetto(campo, valoreTesto(operazione, campo))));
+                default -> throw pathNonSupportato(operazione, "i campi di /soggetto");
+            }
+        }
+        return new DatiAggiornamentoDebitore(tipo,
+                campi.getOrDefault("identificativo", ModificaCampo.invariato()),
+                campi.getOrDefault("anagrafica", ModificaCampo.invariato()),
+                campi.getOrDefault("indirizzo", ModificaCampo.invariato()),
+                campi.getOrDefault("civico", ModificaCampo.invariato()),
+                campi.getOrDefault("cap", ModificaCampo.invariato()),
+                campi.getOrDefault("localita", ModificaCampo.invariato()),
+                campi.getOrDefault("provincia", ModificaCampo.invariato()),
+                campi.getOrDefault("nazione", ModificaCampo.invariato()),
+                campi.getOrDefault("email", ModificaCampo.invariato()),
+                campi.getOrDefault("cellulare", ModificaCampo.invariato()));
+    }
+
+    private String validaSoggetto(String campo, String valore) {
+        Set<ConstraintViolation<NuovoSoggetto>> violazioni = validator.validateValue(NuovoSoggetto.class, campo, valore);
+        if (!violazioni.isEmpty()) {
+            throw new BadRequestException("'" + campo + "' non valido: " + violazioni.iterator().next().getMessage());
+        }
+        return valore;
     }
 
     private static void verificaOperazione(JsonPatchOperation operazione) {

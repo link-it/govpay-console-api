@@ -13,11 +13,13 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import it.govpay.console.api.PosizioniDebitorieApi;
 import it.govpay.console.avviso.PosizioneAvvisoService;
+import it.govpay.console.model.DebitorePosizione;
 import it.govpay.console.model.JsonPatchOperation;
 import it.govpay.console.model.ListPosizioniDebitorie200Response;
 import it.govpay.console.model.NuovaOpzionePagamentoDebitore;
 import it.govpay.console.model.NuovaPendenza;
 import it.govpay.console.model.NuovaPosizioneDebitoria;
+import it.govpay.console.model.NuovoDebitorePosizione;
 import it.govpay.console.model.OpzionePagamentoPosizione;
 import it.govpay.console.model.Pendenza;
 import it.govpay.console.model.PersonalizzazioneAvviso;
@@ -134,6 +136,30 @@ public class PosizioneController implements PosizioniDebitorieApi {
                 .buildAndExpand(idA2A, creata.getIdPendenza())
                 .toUri();
         return ResponseEntity.created(location).body(creata);
+    }
+
+    @Override
+    public ResponseEntity<DebitorePosizione> addDebitore(String idA2A, String idPosizioneDebitoria,
+                                                         NuovoDebitorePosizione nuovoDebitorePosizione) {
+        ListQueryValidator.rejectUnsupported(currentRequest, SCRITTURA_QUERY_PARAMS);
+        return ResponseEntity.status(HttpStatus.CREATED).body(scritturaService.aggiungiDebitore(idA2A,
+                idPosizioneDebitoria, nuovoDebitorePosizione, currentRequest));
+    }
+
+    @Override
+    public ResponseEntity<DebitorePosizione> updateDebitore(String idA2A, String idPosizioneDebitoria,
+            String identificativoDebitore, List<JsonPatchOperation> jsonPatchOperation) {
+        ListQueryValidator.rejectUnsupported(currentRequest, SCRITTURA_QUERY_PARAMS);
+        return ResponseEntity.ok(scritturaService.aggiornaDebitore(idA2A, idPosizioneDebitoria, identificativoDebitore,
+                jsonPatchOperation, currentRequest));
+    }
+
+    @Override
+    public ResponseEntity<Void> deleteDebitore(String idA2A, String idPosizioneDebitoria,
+                                               String identificativoDebitore) {
+        ListQueryValidator.rejectUnsupported(currentRequest, SCRITTURA_QUERY_PARAMS);
+        scritturaService.rimuoviDebitore(idA2A, idPosizioneDebitoria, identificativoDebitore, currentRequest);
+        return ResponseEntity.noContent().build();
     }
 
     /**

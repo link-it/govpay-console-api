@@ -7,6 +7,8 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -62,9 +64,9 @@ import it.govpay.pendenze.model.StatoOpzionePagamento;
 import jakarta.persistence.EntityManager;
 
 /**
- * Scritture su una posizione esistente (issue #193, fase 4): PATCH della posizione, aggiunta e
- * PATCH delle opzioni di pagamento, aggiunta di una pendenza. Le posizioni si creano con la
- * {@code POST} della fase 3.
+ * Scritture su una posizione esistente (issue #193, fasi 4 e 5): PATCH della posizione, aggiunta e
+ * PATCH delle opzioni di pagamento, aggiunta di una pendenza, aggiunta, PATCH e rimozione dei
+ * debitori. Le posizioni si creano con la {@code POST} della fase 3.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -476,5 +478,133 @@ class PosizioneModificaIntegrationTest {
         String posizione = crea(esempio("multa-con-riduzione"));
         aggiungiPendenza(MULTA, idOpzione(posizione, 0), pendenza("VERBALE2026-000123-BIS", "SANZIONE_CDS", "10.0"))
                 .andExpect(status().isBadRequest());
+    }
+
+    // ── Debitori ────────────────────────────────────────────────────────────────
+
+    private static final String PAOLA = "FRRPLA90C41H501Y";
+    private static final String MARIO = "RSSMRA30A01H501I";
+
+    private static String debitore(String identificativo, String idPendenza, String tipo) {
+        return """
+                {"soggetto": {"tipo": "F", "identificativo": "%s", "anagrafica": "Mario Rossi"},
+                 "opzioniPagamento": [{"tipologia": "SOLUZIONE_UNICA", "pendenze": [%s]}]}
+                """.formatted(identificativo, pendenza(idPendenza, tipo, "16.0"));
+    }
+
+    private ResultActions aggiungiDebitore(String body, String principal) throws Exception {
+        return mvc.perform(post(URL + "/" + CERT + "/debitori").contentType(MediaType.APPLICATION_JSON)
+                .content(body).with(httpBasic(principal, PASSWORD)));
+    }
+
+    private ResultActions patchDebitore(String identificativo, String body) throws Exception {
+        return mvc.perform(patch(URL + "/" + CERT + "/debitori/" + identificativo).contentType(JSON_PATCH)
+                .content(body).with(httpBasic(PRINCIPAL, PASSWORD)));
+    }
+
+    private ResultActions rimuoviDebitore(String identificativo, String principal) throws Exception {
+        return mvc.perform(delete(URL + "/" + CERT + "/debitori/" + identificativo)
+                .with(httpBasic(principal, PASSWORD)));
+    }
+
+    @Test
+    void aggiungeAggiornaERimuoveUnDebitoreEScriveLAudit() throws Exception {
+        crea(esempio("unica-soluzione"));
+        aggiungiDebitore(debitore(MARIO, "CERT2026-000058-MARIO", "DIRITTI_SEGRETERIA"), PRINCIPAL)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.soggetto.identificativo", is(MARIO)))
+                .andExpect(jsonPath("$.rimosso", is(false)))
+                .andExpect(jsonPath("$.opzioniPagamento[0].pendenze[0].idPendenza", is("CERT2026-000058-MARIO")))
+                .andExpect(jsonPath("$.opzioniPagamento[0].pendenze[0].numeroAvviso", matchesPattern("3\\d{17}")));
+
+        patchDebitore(MARIO, """
+                [{"op": "replace", "path": "/soggetto/anagrafica", "value": "Mario Rossi Bianchi"},
+                 {"op": "add", "path": "/soggetto/email", "value": "mario@example.org"}]
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.soggetto.anagrafica", is("Mario Rossi Bianchi")))
+                .andExpect(jsonPath("$.soggetto.email", is("mario@example.org")));
+
+        rimuoviDebitore(MARIO, PRINCIPAL).andExpect(status().isNoContent());
+
+        // Il dettaglio lo mostra rimosso, con le pendenze annullate; la lista non lo trova piu'.
+        mvc.perform(get(URL + "/" + CERT).with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.debitori", hasSize(2)))
+                .andExpect(jsonPath("$.debitori[1].soggetto.identificativo", is(MARIO)))
+                .andExpect(jsonPath("$.debitori[1].rimosso", is(true)))
+                .andExpect(jsonPath("$.debitori[1].opzioniPagamento[0].stato", is("ANNULLATA")))
+                .andExpect(jsonPath("$.debitori[1].opzioniPagamento[0].pendenze[0].stato", is("ANNULLATO")));
+        mvc.perform(get("/posizioni-debitorie").param("identificativoDebitore", MARIO)
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results", hasSize(0)));
+        mvc.perform(get("/posizioni-debitorie").param("identificativoDebitore", PAOLA)
+                        .with(httpBasic(PRINCIPAL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results", hasSize(1)));
+        // Un debitore rimosso non si aggiorna e non si rimuove di nuovo.
+        patchDebitore(MARIO, "[{\"op\": \"replace\", \"path\": \"/soggetto/anagrafica\", \"value\": \"x\"}]")
+                .andExpect(status().isNotFound());
+        rimuoviDebitore(MARIO, PRINCIPAL).andExpect(status().isNotFound());
+
+        assertThat(audit(PosizioneScritturaService.AZIONE_AUDIT_DEBITORE_CREATE)).hasSize(1);
+        List<GpAudit> modifica = audit(PosizioneScritturaService.AZIONE_AUDIT_DEBITORE_MODIFICA);
+        assertThat(modifica).hasSize(1);
+        assertThat(modifica.get(0).getOggetto()).contains(MARIO).contains("/soggetto/anagrafica");
+        List<GpAudit> elimina = audit(PosizioneScritturaService.AZIONE_AUDIT_DEBITORE_ELIMINA);
+        assertThat(elimina).hasSize(1);
+        assertThat(elimina.get(0).getOggetto()).contains(MARIO).contains("CERT2026-000058-MARIO");
+    }
+
+    @Test
+    void rifiutaIDebitoriNonAmmessi() throws Exception {
+        String posizione = crea(esempio("unica-soluzione"));
+        // identificativo gia' di un debitore attivo: regola di validazione della libreria, come in v3.
+        aggiungiDebitore(debitore(PAOLA, "CERT2026-000058-BIS", "DIRITTI_SEGRETERIA"), PRINCIPAL)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString(PAOLA)));
+        // La libreria aggiunge il debitore all'aggregato prima di validarlo: in esercizio il rifiuto
+        // annulla la transazione, qui le richieste condividono quella del test.
+        entityManager.clear();
+        // Tipo pendenza non visibile, operatore senza scrittura.
+        aggiungiDebitore(debitore(MARIO, "CERT2026-000058-MARIO", "TARI"), PRINCIPAL)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail", containsString("TARI")));
+        aggiungiDebitore(debitore(MARIO, "CERT2026-000058-MARIO", "DIRITTI_SEGRETERIA"), SOLO_LETTURA)
+                .andExpect(status().isForbidden());
+        // Unico debitore della posizione.
+        rimuoviDebitore(PAOLA, PRINCIPAL)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("unico")));
+        // PATCH non ammesse.
+        patchDebitore(PAOLA, "[{\"op\": \"remove\", \"path\": \"/soggetto/identificativo\"}]")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("identificativo")));
+        patchDebitore(PAOLA, "[{\"op\": \"replace\", \"path\": \"/soggetto/nazione\", \"value\": \"italia\"}]")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("nazione")));
+        patchDebitore(PAOLA, "[{\"op\": \"replace\", \"path\": \"/opzioniPagamento\", \"value\": []}]")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("/opzioniPagamento")));
+        patchDebitore(MARIO, "[{\"op\": \"replace\", \"path\": \"/soggetto/anagrafica\", \"value\": \"x\"}]")
+                .andExpect(status().isNotFound());
+        // Posizione gia' pagata.
+        attiva(idOpzione(posizione, 0));
+        aggiungiDebitore(debitore(MARIO, "CERT2026-000058-MARIO", "DIRITTI_SEGRETERIA"), PRINCIPAL)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("ATTIVATA")));
+    }
+
+    @Test
+    void lOperatoreDeveVedereLePendenzeDelDebitore() throws Exception {
+        crea(esempio("unica-soluzione"));
+        // Debitore con una pendenza TARI, aggiunto da chi vede tutti i tipi.
+        aggiungiDebitore(debitore(MARIO, "CERT2026-000058-MARIO", "TARI"), TUTTI_I_TIPI)
+                .andExpect(status().isCreated());
+        patchDebitore(MARIO, "[{\"op\": \"replace\", \"path\": \"/soggetto/anagrafica\", \"value\": \"x\"}]")
+                .andExpect(status().isNotFound());
+        rimuoviDebitore(MARIO, PRINCIPAL).andExpect(status().isNotFound());
+        rimuoviDebitore(MARIO, TUTTI_I_TIPI).andExpect(status().isNoContent());
     }
 }
