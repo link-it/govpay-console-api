@@ -51,8 +51,11 @@ import it.govpay.console.security.OperatoreCorrente;
 import it.govpay.console.sla.PrometheusNonRaggiungibileException;
 import it.govpay.console.model.Problem;
 import it.govpay.console.model.ProblemErrorsInner;
+import it.govpay.pendenze.exception.ModificaConcorrenteException;
 import it.govpay.pendenze.exception.NumeroAvvisoNonValidoException;
 import it.govpay.pendenze.exception.RisorsaGiaEsistenteException;
+import it.govpay.pendenze.exception.RisorsaNonTrovataException;
+import it.govpay.pendenze.exception.TransizioneStatoNonAmmessaException;
 import it.govpay.pendenze.exception.ValidazioneNonSuperataException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -174,10 +177,15 @@ public class ProblemExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request, null, ex);
     }
 
-    @ExceptionHandler(RisorsaGiaEsistenteException.class)
-    public ResponseEntity<Problem> handleRisorsaGiaEsistente(RisorsaGiaEsistenteException ex,
-                                                             HttpServletRequest request) {
+    @ExceptionHandler({ RisorsaGiaEsistenteException.class, TransizioneStatoNonAmmessaException.class,
+            ModificaConcorrenteException.class })
+    public ResponseEntity<Problem> handleConflittoPendenze(RuntimeException ex, HttpServletRequest request) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), request, null, ex);
+    }
+
+    @ExceptionHandler(RisorsaNonTrovataException.class)
+    public ResponseEntity<Problem> handleRisorsaNonTrovata(RisorsaNonTrovataException ex, HttpServletRequest request) {
+        return build(HttpStatus.NOT_FOUND, ex.getMessage(), request, null, ex);
     }
 
     @ExceptionHandler(AccessDeniedException.class)

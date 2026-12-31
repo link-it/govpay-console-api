@@ -1,17 +1,25 @@
 package it.govpay.console.pendenza;
 
 import java.net.URI;
+import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import it.govpay.console.api.PosizioniDebitorieApi;
 import it.govpay.console.avviso.PosizioneAvvisoService;
+import it.govpay.console.model.JsonPatchOperation;
 import it.govpay.console.model.ListPosizioniDebitorie200Response;
+import it.govpay.console.model.NuovaOpzionePagamentoDebitore;
+import it.govpay.console.model.NuovaPendenza;
 import it.govpay.console.model.NuovaPosizioneDebitoria;
+import it.govpay.console.model.OpzionePagamentoPosizione;
+import it.govpay.console.model.Pendenza;
 import it.govpay.console.model.PersonalizzazioneAvviso;
 import it.govpay.console.model.PosizioneDebitoria;
 import it.govpay.console.web.ListQueryValidator;
@@ -89,6 +97,43 @@ public class PosizioneController implements PosizioniDebitorieApi {
     public ResponseEntity<PosizioneDebitoria> getPosizioneDebitoria(String idA2A, String idPosizioneDebitoria) {
         ListQueryValidator.rejectUnsupported(currentRequest, GET_POSIZIONE_QUERY_PARAMS);
         return ResponseEntity.ok(service.get(idA2A, idPosizioneDebitoria, currentRequest));
+    }
+
+    @Override
+    public ResponseEntity<PosizioneDebitoria> updatePosizioneDebitoria(String idA2A, String idPosizioneDebitoria,
+                                                                       List<JsonPatchOperation> jsonPatchOperation) {
+        ListQueryValidator.rejectUnsupported(currentRequest, SCRITTURA_QUERY_PARAMS);
+        return ResponseEntity.ok(scritturaService.aggiorna(idA2A, idPosizioneDebitoria, jsonPatchOperation,
+                currentRequest));
+    }
+
+    @Override
+    public ResponseEntity<List<OpzionePagamentoPosizione>> addOpzionePagamento(String idA2A,
+            String idPosizioneDebitoria, List<NuovaOpzionePagamentoDebitore> nuovaOpzionePagamentoDebitore) {
+        ListQueryValidator.rejectUnsupported(currentRequest, SCRITTURA_QUERY_PARAMS);
+        return ResponseEntity.status(HttpStatus.CREATED).body(scritturaService.aggiungiOpzioni(idA2A,
+                idPosizioneDebitoria, nuovaOpzionePagamentoDebitore, currentRequest));
+    }
+
+    @Override
+    public ResponseEntity<OpzionePagamentoPosizione> updateOpzionePagamento(String idA2A, String idPosizioneDebitoria,
+            UUID idOpzionePagamento, List<JsonPatchOperation> jsonPatchOperation) {
+        ListQueryValidator.rejectUnsupported(currentRequest, SCRITTURA_QUERY_PARAMS);
+        return ResponseEntity.ok(scritturaService.aggiornaOpzione(idA2A, idPosizioneDebitoria, idOpzionePagamento,
+                jsonPatchOperation, currentRequest));
+    }
+
+    @Override
+    public ResponseEntity<Pendenza> addPendenza(String idA2A, String idPosizioneDebitoria, UUID idOpzionePagamento,
+                                                NuovaPendenza nuovaPendenza) {
+        ListQueryValidator.rejectUnsupported(currentRequest, SCRITTURA_QUERY_PARAMS);
+        Pendenza creata = scritturaService.aggiungiPendenza(idA2A, idPosizioneDebitoria, idOpzionePagamento,
+                nuovaPendenza, currentRequest);
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/pendenze/{idA2A}/{idPendenza}")
+                .buildAndExpand(idA2A, creata.getIdPendenza())
+                .toUri();
+        return ResponseEntity.created(location).body(creata);
     }
 
     /**

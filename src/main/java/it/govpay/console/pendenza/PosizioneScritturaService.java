@@ -1,7 +1,12 @@
 package it.govpay.console.pendenza;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,13 +15,20 @@ import org.springframework.transaction.annotation.Transactional;
 
 import it.govpay.console.audit.AuditService;
 import it.govpay.console.model.AclServizio;
+import it.govpay.console.model.JsonPatchOperation;
+import it.govpay.console.model.NuovaOpzionePagamentoDebitore;
+import it.govpay.console.model.NuovaPendenza;
 import it.govpay.console.model.NuovaPosizioneDebitoria;
+import it.govpay.console.model.OpzionePagamentoPosizione;
 import it.govpay.console.model.PosizioneDebitoria;
 import it.govpay.console.repository.ConsoleDominioRepository;
 import it.govpay.console.security.AclAuthorizer;
 import it.govpay.console.security.CurrentOperatorService;
 import it.govpay.console.security.OperatoreCorrente;
+import it.govpay.console.web.NotFoundException;
+import it.govpay.pendenze.entity.OpzionePagamento;
 import it.govpay.pendenze.identificativo.IdentificatorePosizioneDebitoria;
+import it.govpay.pendenze.model.StatoOpzionePagamento;
 import it.govpay.pendenze.service.PosizioneDebitoriaService;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -24,11 +36,19 @@ import jakarta.servlet.http.HttpServletRequest;
  * Scritture sulle posizioni debitorie del modello v3, delegate a {@link PosizioneDebitoriaService}
  * di govpay-common-pendenze. Ogni scrittura richiede il servizio {@code PENDENZE} in scrittura e
  * scrive un audit; la risposta e' il dettaglio della posizione, come da {@code GET}.
+ *
+ * <p>Le scritture su una posizione esistente la bloccano prima di leggerla
+ * ({@link PosizioneDebitoriaService#bloccaPosizione}): niente {@code If-Match}. La visibilita' e'
+ * quella del dettaglio: posizione con almeno una pendenza visibile, altrimenti 404.</p>
  */
 @Service
 public class PosizioneScritturaService {
 
     public static final String AZIONE_AUDIT_CREATE = "POSIZIONE_CREATE";
+    public static final String AZIONE_AUDIT_MODIFICA = "POSIZIONE_MODIFICA";
+    public static final String AZIONE_AUDIT_OPZIONE_CREATE = "POSIZIONE_OPZIONE_CREATE";
+    public static final String AZIONE_AUDIT_OPZIONE_MODIFICA = "POSIZIONE_OPZIONE_MODIFICA";
+    public static final String AZIONE_AUDIT_PENDENZA_CREATE = "POSIZIONE_PENDENZA_CREATE";
 
     private static final Logger log = LoggerFactory.getLogger(PosizioneScritturaService.class);
 
@@ -40,6 +60,7 @@ public class PosizioneScritturaService {
     private final PosizioneComandiMapper comandiMapper;
     private final PosizioneGrafo grafo;
     private final PosizioneService posizioneService;
+    private final PendenzaService pendenzaService;
     private final ConsoleDominioRepository dominioRepository;
     private final AclAuthorizer aclAuthorizer;
     private final CurrentOperatorService currentOperatorService;
@@ -49,6 +70,7 @@ public class PosizioneScritturaService {
                                      PosizioneComandiMapper comandiMapper,
                                      PosizioneGrafo grafo,
                                      PosizioneService posizioneService,
+                                     PendenzaService pendenzaService,
                                      ConsoleDominioRepository dominioRepository,
                                      AclAuthorizer aclAuthorizer,
                                      CurrentOperatorService currentOperatorService,
@@ -57,6 +79,7 @@ public class PosizioneScritturaService {
         this.comandiMapper = comandiMapper;
         this.grafo = grafo;
         this.posizioneService = posizioneService;
+        this.pendenzaService = pendenzaService;
         this.dominioRepository = dominioRepository;
         this.aclAuthorizer = aclAuthorizer;
         this.currentOperatorService = currentOperatorService;
@@ -88,5 +111,155 @@ public class PosizioneScritturaService {
                 .map(it.govpay.pendenze.entity.Pendenza::getIdPendenza).toList());
         auditService.registra(AZIONE_AUDIT_CREATE, creata.getId(), audit, operatore, request);
         return new Creata(idPosizioneDebitoria, dettaglio);
+    }
+
+    /** PATCH di descrizione e data di pubblicazione: l'operatore deve vedere tutte le pendenze della posizione. */
+    @Transactional
+    public PosizioneDebitoria aggiorna(String idA2A, String idPosizioneDebitoria, List<JsonPatchOperation> operazioni,
+                                       HttpServletRequest request) {
+        aclAuthorizer.requireScrittura(AclServizio.PENDENZE);
+        OperatoreCorrente operatore = currentOperatorService.get();
+        log.debug("updatePosizioneDebitoria idA2A={} idPosizioneDebitoria={} operatore={}",
+                idA2A, idPosizioneDebitoria, operatore.principal());
+
+        var comando = comandiMapper.toAggiornamentoPosizione(operazioni);
+        PosizioneGrafo.Caricato caricato = caricaBloccata(idA2A, idPosizioneDebitoria);
+        if (grafo.visibilita(caricato, operatore).containsValue(false)) {
+            throw grafo.nonTrovata(idA2A, idPosizioneDebitoria);
+        }
+        posizioneDebitoriaService.aggiorna(idA2A, idPosizioneDebitoria, comando);
+        PosizioneDebitoria dettaglio = ricarica(idA2A, idPosizioneDebitoria, operatore);
+
+        Map<String, Object> audit = audit(idA2A, idPosizioneDebitoria);
+        audit.put("campi", operazioni.stream().map(JsonPatchOperation::getPath).distinct().toList());
+        auditService.registra(AZIONE_AUDIT_MODIFICA, caricato.posizione().getId(), audit, operatore, request);
+        return dettaglio;
+    }
+
+    /** Una nuova opzione per ciascun debitore attivo; i tipi delle nuove pendenze devono essere visibili (403). */
+    @Transactional
+    public List<OpzionePagamentoPosizione> aggiungiOpzioni(String idA2A, String idPosizioneDebitoria,
+                                                          List<NuovaOpzionePagamentoDebitore> body,
+                                                          HttpServletRequest request) {
+        aclAuthorizer.requireScrittura(AclServizio.PENDENZE);
+        OperatoreCorrente operatore = currentOperatorService.get();
+        log.debug("addOpzionePagamento idA2A={} idPosizioneDebitoria={} operatore={}",
+                idA2A, idPosizioneDebitoria, operatore.principal());
+
+        PosizioneGrafo.Caricato caricato = caricaVisibile(idA2A, idPosizioneDebitoria, operatore);
+        List<OpzionePagamento> create = posizioneDebitoriaService.aggiungiOpzionePagamento(idA2A, idPosizioneDebitoria,
+                comandiMapper.toOpzioniPerDebitore(idA2A, caricato.posizione(), body, operatore));
+        Set<UUID> idCreate = create.stream().map(OpzionePagamento::getIdOpzionePagamento).collect(Collectors.toSet());
+        List<OpzionePagamentoPosizione> risposta = opzioni(ricarica(idA2A, idPosizioneDebitoria, operatore))
+                .filter(o -> idCreate.contains(o.getIdOpzionePagamento()))
+                .toList();
+
+        Map<String, Object> audit = audit(idA2A, idPosizioneDebitoria);
+        audit.put("opzioniPagamento", idCreate.stream().map(UUID::toString).toList());
+        audit.put("pendenze", create.stream().flatMap(o -> o.getPendenze().stream())
+                .map(it.govpay.pendenze.entity.Pendenza::getIdPendenza).toList());
+        auditService.registra(AZIONE_AUDIT_OPZIONE_CREATE, caricato.posizione().getId(), audit, operatore, request);
+        return risposta;
+    }
+
+    /** Annulla o ripristina un'opzione, oppure ne aggiorna la notifica SEND: tutte le sue pendenze devono essere visibili. */
+    @Transactional
+    public OpzionePagamentoPosizione aggiornaOpzione(String idA2A, String idPosizioneDebitoria, UUID idOpzionePagamento,
+                                                     List<JsonPatchOperation> operazioni, HttpServletRequest request) {
+        aclAuthorizer.requireScrittura(AclServizio.PENDENZE);
+        OperatoreCorrente operatore = currentOperatorService.get();
+        log.debug("updateOpzionePagamento idA2A={} idPosizioneDebitoria={} idOpzionePagamento={} operatore={}",
+                idA2A, idPosizioneDebitoria, idOpzionePagamento, operatore.principal());
+
+        PosizioneComandiMapper.ModificaOpzione modifica = comandiMapper.toModificaOpzione(operazioni);
+        PosizioneGrafo.Caricato caricato = caricaBloccata(idA2A, idPosizioneDebitoria);
+        Map<Long, Boolean> visibili = grafo.visibilita(caricato, operatore);
+        OpzionePagamento opzione = caricato.opzioni().stream()
+                .filter(o -> o.getIdOpzionePagamento().equals(idOpzionePagamento))
+                .filter(o -> o.getPendenze().stream().allMatch(p -> visibili.get(p.getId())))
+                .findFirst()
+                .orElseThrow(() -> opzioneNonTrovata(idPosizioneDebitoria, idOpzionePagamento));
+
+        if (modifica.stato() == null) {
+            posizioneDebitoriaService.aggiornaNotificaSend(idA2A, idPosizioneDebitoria, idOpzionePagamento,
+                    modifica.sendAbilitato(), modifica.sendNav());
+        } else if (modifica.stato() == StatoOpzionePagamento.ANNULLATA) {
+            posizioneDebitoriaService.annulla(idA2A, idPosizioneDebitoria, idOpzionePagamento);
+        } else {
+            posizioneDebitoriaService.ripristina(idA2A, idPosizioneDebitoria, idOpzionePagamento);
+        }
+        OpzionePagamentoPosizione risposta = opzioni(ricarica(idA2A, idPosizioneDebitoria, operatore))
+                .filter(o -> o.getIdOpzionePagamento().equals(idOpzionePagamento))
+                .findFirst()
+                .orElseThrow();
+
+        Map<String, Object> audit = audit(idA2A, idPosizioneDebitoria);
+        audit.put("idOpzionePagamento", idOpzionePagamento.toString());
+        audit.put("campi", operazioni.stream().map(JsonPatchOperation::getPath).distinct().toList());
+        audit.put("pendenze", opzione.getPendenze().stream()
+                .map(it.govpay.pendenze.entity.Pendenza::getIdPendenza).toList());
+        auditService.registra(AZIONE_AUDIT_OPZIONE_MODIFICA, caricato.posizione().getId(), audit, operatore, request);
+        return risposta;
+    }
+
+    /** Aggiunge una pendenza (rata) a un'opzione; il tipo della pendenza deve essere visibile (403). */
+    @Transactional
+    public it.govpay.console.model.Pendenza aggiungiPendenza(String idA2A, String idPosizioneDebitoria,
+                                                             UUID idOpzionePagamento, NuovaPendenza body,
+                                                             HttpServletRequest request) {
+        aclAuthorizer.requireScrittura(AclServizio.PENDENZE);
+        OperatoreCorrente operatore = currentOperatorService.get();
+        log.debug("addPendenza idA2A={} idPosizioneDebitoria={} idOpzionePagamento={} idPendenza={} operatore={}",
+                idA2A, idPosizioneDebitoria, idOpzionePagamento, body.getIdPendenza(), operatore.principal());
+
+        PosizioneGrafo.Caricato caricato = caricaVisibile(idA2A, idPosizioneDebitoria, operatore);
+        it.govpay.pendenze.entity.Pendenza creata = posizioneDebitoriaService.aggiungiPendenza(idA2A,
+                idPosizioneDebitoria, idOpzionePagamento,
+                comandiMapper.toPendenza(idA2A, caricato.posizione(), body, operatore));
+        it.govpay.console.model.Pendenza risposta = pendenzaService.get(idA2A, creata.getIdPendenza(), Set.of());
+
+        Map<String, Object> audit = audit(idA2A, idPosizioneDebitoria);
+        audit.put("idOpzionePagamento", idOpzionePagamento.toString());
+        audit.put("idPendenza", creata.getIdPendenza());
+        auditService.registra(AZIONE_AUDIT_PENDENZA_CREATE, caricato.posizione().getId(), audit, operatore, request);
+        return risposta;
+    }
+
+    /** Blocca la posizione e poi la legge: il blocco va preso prima di caricarne le entita'. */
+    private PosizioneGrafo.Caricato caricaBloccata(String idA2A, String idPosizioneDebitoria) {
+        if (!posizioneDebitoriaService.bloccaPosizione(idA2A, idPosizioneDebitoria)) {
+            throw grafo.nonTrovata(idA2A, idPosizioneDebitoria);
+        }
+        return grafo.carica(idA2A, idPosizioneDebitoria);
+    }
+
+    private PosizioneGrafo.Caricato caricaVisibile(String idA2A, String idPosizioneDebitoria,
+                                                   OperatoreCorrente operatore) {
+        PosizioneGrafo.Caricato caricato = caricaBloccata(idA2A, idPosizioneDebitoria);
+        if (!grafo.visibilita(caricato, operatore).containsValue(true)) {
+            throw grafo.nonTrovata(idA2A, idPosizioneDebitoria);
+        }
+        return caricato;
+    }
+
+    private PosizioneDebitoria ricarica(String idA2A, String idPosizioneDebitoria, OperatoreCorrente operatore) {
+        return posizioneService.dettaglio(idA2A, idPosizioneDebitoria, grafo.carica(idA2A, idPosizioneDebitoria),
+                operatore);
+    }
+
+    private static Stream<OpzionePagamentoPosizione> opzioni(PosizioneDebitoria dettaglio) {
+        return dettaglio.getDebitori().stream().flatMap(d -> d.getOpzioniPagamento().stream());
+    }
+
+    private static NotFoundException opzioneNonTrovata(String idPosizioneDebitoria, UUID idOpzionePagamento) {
+        return new NotFoundException("Opzione di pagamento non trovata: idPosizioneDebitoria=" + idPosizioneDebitoria
+                + ", idOpzionePagamento=" + idOpzionePagamento);
+    }
+
+    private static Map<String, Object> audit(String idA2A, String idPosizioneDebitoria) {
+        Map<String, Object> audit = new HashMap<>();
+        audit.put("idA2A", idA2A);
+        audit.put("idPosizioneDebitoria", idPosizioneDebitoria);
+        return audit;
     }
 }

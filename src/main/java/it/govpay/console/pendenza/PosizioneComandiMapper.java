@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -17,11 +19,13 @@ import it.govpay.console.entity.TipoVersamentoDominio;
 import it.govpay.console.entity.Tributo;
 import it.govpay.console.entity.UnitaOperativa;
 import it.govpay.console.model.Dettaglio;
+import it.govpay.console.model.JsonPatchOperation;
 import it.govpay.console.model.DettaglioContabileCivilistico;
 import it.govpay.console.model.DettaglioContabileCorrispettivoDL118;
 import it.govpay.console.model.DettaglioContabileImportoNotifica;
 import it.govpay.console.model.DettaglioContabileIncassoTipico;
 import it.govpay.console.model.NuovaOpzionePagamento;
+import it.govpay.console.model.NuovaOpzionePagamentoDebitore;
 import it.govpay.console.model.NuovaOpzionePagamentoPianoRateale;
 import it.govpay.console.model.NuovaOpzionePagamentoSoluzioneUnica;
 import it.govpay.console.model.NuovaOpzionePagamentoSoluzioneUnicaEntro;
@@ -47,7 +51,12 @@ import it.govpay.console.security.OperatoreCorrente;
 import it.govpay.console.security.PendenzaVisibilita;
 import it.govpay.console.web.BadRequestException;
 import it.govpay.console.web.NotFoundException;
+import it.govpay.pendenze.comando.AggiornamentoPosizioneDebitoria;
+import it.govpay.pendenze.comando.DatiOpzionePagamento;
+import it.govpay.pendenze.comando.DatiOpzionePagamentoDebitore;
+import it.govpay.pendenze.comando.DatiPendenza;
 import it.govpay.pendenze.comando.DatiPosizioneDebitoria;
+import it.govpay.pendenze.comando.ModificaCampo;
 import it.govpay.pendenze.entity.Debitore;
 import it.govpay.pendenze.entity.OpzionePagamento;
 import it.govpay.pendenze.entity.PdDebitore;
@@ -55,6 +64,7 @@ import it.govpay.pendenze.entity.Pendenza;
 import it.govpay.pendenze.entity.PosizioneDebitoria;
 import it.govpay.pendenze.entity.VocePendenza;
 import it.govpay.pendenze.model.DettaglioContabile;
+import it.govpay.pendenze.model.StatoOpzionePagamento;
 import it.govpay.pendenze.model.StatoVocePendenza;
 import it.govpay.pendenze.model.TipoSoggetto;
 import it.govpay.pendenze.model.TipologiaOpzionePagamento;
@@ -125,6 +135,150 @@ class PosizioneComandiMapper {
             posizione.addPdDebitore(toPdDebitore(debitore, contesto));
         }
         return DatiPosizioneDebitoria.da(posizione);
+    }
+
+    /** Nuove opzioni di una posizione esistente, una per debitore: la copertura dei debitori la verifica la libreria. */
+    List<DatiOpzionePagamentoDebitore> toOpzioniPerDebitore(String idA2A, PosizioneDebitoria posizione,
+                                                            List<NuovaOpzionePagamentoDebitore> dto,
+                                                            OperatoreCorrente operatore) {
+        Contesto contesto = contesto(idA2A, posizione, operatore);
+        return dto.stream()
+                .map(d -> new DatiOpzionePagamentoDebitore(d.getIdentificativoDebitore(),
+                        DatiOpzionePagamento.da(toOpzionePagamento(d.getOpzionePagamento(), contesto))))
+                .toList();
+    }
+
+    /** Nuova pendenza di un'opzione esistente, nel dominio e nell'unita' operativa della posizione. */
+    DatiPendenza toPendenza(String idA2A, PosizioneDebitoria posizione, NuovaPendenza dto, OperatoreCorrente operatore) {
+        return DatiPendenza.da(toPendenza(dto, contesto(idA2A, posizione, operatore)));
+    }
+
+    private Contesto contesto(String idA2A, PosizioneDebitoria posizione, OperatoreCorrente operatore) {
+        Applicazione applicazione = applicazioneRepository.findByCodApplicazione(idA2A).orElseThrow();
+        Dominio dominio = dominioRepository.findById(posizione.getIdDominio()).orElseThrow();
+        if (Boolean.FALSE.equals(dominio.getAbilitato())) {
+            throw new BadRequestException("Il dominio '" + dominio.getCodDominio() + "' non e' abilitato.");
+        }
+        return new Contesto(applicazione, dominio, posizione.getIdUnitaOperativa(), operatore, memoizzato(
+                () -> unitaOperativaRepository.findDominioIdsConUoEcTra(operatore.idUoVisibili())));
+    }
+
+    // ── JSON Patch ──────────────────────────────────────────────────────────────
+
+    /** PATCH della posizione: solo {@code /descrizione} (obbligatoria) e {@code /dataPubblicazione}. */
+    AggiornamentoPosizioneDebitoria toAggiornamentoPosizione(List<JsonPatchOperation> operazioni) {
+        ModificaCampo<String> descrizione = ModificaCampo.invariato();
+        ModificaCampo<LocalDate> dataPubblicazione = ModificaCampo.invariato();
+        for (JsonPatchOperation operazione : operazioni) {
+            verificaOperazione(operazione);
+            switch (operazione.getPath()) {
+                case "/descrizione" -> {
+                    if (operazione.getOp() == JsonPatchOperation.OpEnum.REMOVE) {
+                        throw new BadRequestException("'descrizione' e' obbligatoria: non si puo' rimuovere.");
+                    }
+                    descrizione = ModificaCampo.imposta(valoreTesto(operazione, "descrizione"));
+                }
+                case "/dataPubblicazione" -> dataPubblicazione = ModificaCampo.imposta(
+                        operazione.getOp() == JsonPatchOperation.OpEnum.REMOVE ? null : valoreData(operazione));
+                default -> throw pathNonSupportato(operazione, "/descrizione e /dataPubblicazione");
+            }
+        }
+        return new AggiornamentoPosizioneDebitoria(descrizione, dataPubblicazione);
+    }
+
+    /**
+     * Modifica di un'opzione: una transizione di stato ({@code stato} valorizzato) oppure la notifica
+     * SEND, mai insieme.
+     */
+    record ModificaOpzione(StatoOpzionePagamento stato, ModificaCampo<Boolean> sendAbilitato,
+                           ModificaCampo<String> sendNav) {
+    }
+
+    /**
+     * PATCH di un'opzione: {@code /stato} ({@code ANNULLATA} o {@code DISPONIBILE}, una sola operazione)
+     * oppure {@code /sendAbilitato} e {@code /sendNav}. Solo la sintassi: le regole sono della libreria.
+     */
+    ModificaOpzione toModificaOpzione(List<JsonPatchOperation> operazioni) {
+        operazioni.forEach(PosizioneComandiMapper::verificaOperazione);
+        boolean conStato = operazioni.stream().anyMatch(o -> "/stato".equals(o.getPath()));
+        boolean conSend = operazioni.stream()
+                .anyMatch(o -> "/sendAbilitato".equals(o.getPath()) || "/sendNav".equals(o.getPath()));
+        if (conStato && conSend) {
+            throw new BadRequestException("Lo stato e la notifica SEND non si modificano nella stessa richiesta.");
+        }
+        if (conStato) {
+            if (operazioni.size() != 1) {
+                throw new BadRequestException("La modifica dello stato ammette una sola operazione.");
+            }
+            JsonPatchOperation operazione = operazioni.get(0);
+            if (operazione.getOp() == JsonPatchOperation.OpEnum.REMOVE) {
+                throw new BadRequestException("'stato' e' obbligatorio: non si puo' rimuovere.");
+            }
+            String stato = valoreTesto(operazione, "stato");
+            if (!"ANNULLATA".equals(stato) && !"DISPONIBILE".equals(stato)) {
+                throw new BadRequestException("'stato' ammette solo 'ANNULLATA' o 'DISPONIBILE': "
+                        + "l'attivazione avviene con un pagamento.");
+            }
+            return new ModificaOpzione(StatoOpzionePagamento.valueOf(stato), ModificaCampo.invariato(),
+                    ModificaCampo.invariato());
+        }
+        ModificaCampo<Boolean> sendAbilitato = ModificaCampo.invariato();
+        ModificaCampo<String> sendNav = ModificaCampo.invariato();
+        for (JsonPatchOperation operazione : operazioni) {
+            switch (operazione.getPath()) {
+                case "/sendAbilitato" -> {
+                    if (operazione.getOp() == JsonPatchOperation.OpEnum.REMOVE) {
+                        throw new BadRequestException("'sendAbilitato' non si puo' rimuovere: usare 'replace' con false.");
+                    }
+                    if (!(valore(operazione, "sendAbilitato") instanceof Boolean abilitato)) {
+                        throw new BadRequestException("'sendAbilitato' richiede un valore booleano.");
+                    }
+                    sendAbilitato = ModificaCampo.imposta(abilitato);
+                }
+                case "/sendNav" -> sendNav = ModificaCampo.imposta(
+                        operazione.getOp() == JsonPatchOperation.OpEnum.REMOVE ? null : valoreTesto(operazione, "sendNav"));
+                default -> throw pathNonSupportato(operazione, "/stato, /sendAbilitato e /sendNav");
+            }
+        }
+        return new ModificaOpzione(null, sendAbilitato, sendNav);
+    }
+
+    private static void verificaOperazione(JsonPatchOperation operazione) {
+        if (operazione == null) {
+            throw new BadRequestException("Ogni operazione di patch deve essere un oggetto {op, path, value}.");
+        }
+        JsonPatchOperation.OpEnum op = operazione.getOp();
+        if (op != JsonPatchOperation.OpEnum.ADD && op != JsonPatchOperation.OpEnum.REPLACE
+                && op != JsonPatchOperation.OpEnum.REMOVE) {
+            throw new BadRequestException("Operazione '" + op.getValue() + "' non supportata: solo add, replace e remove.");
+        }
+    }
+
+    private static BadRequestException pathNonSupportato(JsonPatchOperation operazione, String ammessi) {
+        return new BadRequestException("Path '" + operazione.getPath() + "' non supportato: solo " + ammessi + ".");
+    }
+
+    private static Object valore(JsonPatchOperation operazione, String campo) {
+        if (operazione.getValue() == null || !operazione.getValue().isPresent()) {
+            throw new BadRequestException("L'operazione '" + operazione.getOp().getValue() + "' su '" + campo
+                    + "' richiede 'value'.");
+        }
+        return operazione.getValue().get();
+    }
+
+    private static String valoreTesto(JsonPatchOperation operazione, String campo) {
+        if (!(valore(operazione, campo) instanceof String testo) || testo.isBlank()) {
+            throw new BadRequestException("'" + campo + "' richiede un valore testuale non vuoto.");
+        }
+        return testo;
+    }
+
+    private static LocalDate valoreData(JsonPatchOperation operazione) {
+        try {
+            return LocalDate.parse(valoreTesto(operazione, "dataPubblicazione"));
+        } catch (DateTimeParseException e) {
+            throw new BadRequestException("'dataPubblicazione' non e' una data valida (formato AAAA-MM-GG).");
+        }
     }
 
     // ── Anagrafiche ─────────────────────────────────────────────────────────────
