@@ -1,3 +1,25 @@
+2027-01-01  Giuliano Pintori <pintori@link.it>
+
+	* [Posizioni debitorie] #193 Riportate da govpay-pendenze-api v3 le
+	risorse mancanti di /posizioni-debitorie:
+	- GET /posizioni-debitorie: ricerca con i filtri idA2A,
+	  identificativoDebitore (solo debitori attivi) e numeroAvviso (di una
+	  qualsiasi pendenza della posizione), paginazione a offset o a cursore;
+	- POST /posizioni-debitorie/{idA2A}: creazione con le regole della v3;
+	- PATCH della posizione (descrizione, dataPubblicazione);
+	- POST .../opzioni-pagamento e PATCH .../opzioni-pagamento/{id}
+	  (annullamento, ripristino, notifica SEND);
+	- POST .../opzioni-pagamento/{id}/pendenze: nuova pendenza, per esempio
+	  una rata del piano rateale;
+	- POST, PATCH e DELETE .../debitori: il debitore rimosso resta nel
+	  dettaglio con rimosso a true, con opzioni ANNULLATA e pendenze ANNULLATO.
+	Le scritture richiedono il servizio Pendenze in scrittura e la
+	visibilita' sui tipi pendenza coinvolti, bloccano la posizione e sono
+	registrate in gp_audit. Regole e controlli di govpay-common-pendenze
+	1.0.0: i rifiuti di validazione rispondono 400, le transizioni non
+	ammesse e le modifiche concorrenti 409. L'identificativo di un debitore
+	gia' attivo nella posizione e' un 400, come nella v3.
+
 2026-12-23  Giuliano Pintori <pintori@link.it>
 
 	* [Sicurezza] #191 Riporto da 3.10.x (1.0.1 e 1.0.2):
