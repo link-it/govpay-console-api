@@ -15396,8 +15396,10 @@ components:
       in: query
       required: false
       description: |
-        Ordinamento dei risultati. Formato `campo:asc|desc`, separati da virgola
-        per ordinamenti multipli. I campi ammessi sono documentati per ogni risorsa.
+        Ordinamento dei risultati: nome del campo, con il prefisso `-` per l'ordine
+        decrescente e `+` o nessun prefisso per quello crescente (es. `-dataCreazione`).
+        Piu' campi si separano con la virgola. I campi ammessi sono documentati per
+        ogni risorsa.
       schema:
         type: string
 
