@@ -1,3 +1,8 @@
+2027-01-01  Giuliano Pintori <pintori@link.it>
+
+	* [Dipendenze] govpay-bom 2.0.7-SNAPSHOT (era 2.0.6): Tomcat 11.0.30
+	per CVE-2026-118028 (tomcat-embed-core 11.0.27, CRITICAL).
+
 2026-12-21  Giuliano Pintori <pintori@link.it>
 
 	* [Release] Avanzata la versione del progetto da 1.0.2 a 1.0.3-SNAPSHOT
