@@ -56,6 +56,10 @@ public class PosizioneScritturaService {
     public static final String AZIONE_AUDIT_DEBITORE_MODIFICA = "POSIZIONE_DEBITORE_MODIFICA";
     public static final String AZIONE_AUDIT_DEBITORE_ELIMINA = "POSIZIONE_DEBITORE_ELIMINA";
 
+    private static final String AUDIT_PENDENZE = "pendenze";
+    private static final String AUDIT_CAMPI = "campi";
+    private static final String AUDIT_IDENTIFICATIVO_DEBITORE = "identificativoDebitore";
+
     private static final Logger log = LoggerFactory.getLogger(PosizioneScritturaService.class);
 
     /** Posizione creata: identificativo pubblico e dettaglio da restituire. */
@@ -113,7 +117,7 @@ public class PosizioneScritturaService {
         audit.put("idPosizioneDebitoria", idPosizioneDebitoria);
         audit.put("identificativiDebitori", caricato.pdDebitori().stream()
                 .map(d -> d.getDebitore().getIdentificativo()).toList());
-        audit.put("pendenze", caricato.pendenze().stream()
+        audit.put(AUDIT_PENDENZE, caricato.pendenze().stream()
                 .map(it.govpay.pendenze.entity.Pendenza::getIdPendenza).toList());
         auditService.registra(AZIONE_AUDIT_CREATE, creata.getId(), audit, operatore, request);
         return new Creata(idPosizioneDebitoria, dettaglio);
@@ -137,7 +141,7 @@ public class PosizioneScritturaService {
         PosizioneDebitoria dettaglio = ricarica(idA2A, idPosizioneDebitoria, operatore);
 
         Map<String, Object> audit = audit(idA2A, idPosizioneDebitoria);
-        audit.put("campi", operazioni.stream().map(JsonPatchOperation::getPath).distinct().toList());
+        audit.put(AUDIT_CAMPI, operazioni.stream().map(JsonPatchOperation::getPath).distinct().toList());
         auditService.registra(AZIONE_AUDIT_MODIFICA, caricato.posizione().getId(), audit, operatore, request);
         return dettaglio;
     }
@@ -162,7 +166,7 @@ public class PosizioneScritturaService {
 
         Map<String, Object> audit = audit(idA2A, idPosizioneDebitoria);
         audit.put("opzioniPagamento", idCreate.stream().map(UUID::toString).toList());
-        audit.put("pendenze", create.stream().flatMap(o -> o.getPendenze().stream())
+        audit.put(AUDIT_PENDENZE, create.stream().flatMap(o -> o.getPendenze().stream())
                 .map(it.govpay.pendenze.entity.Pendenza::getIdPendenza).toList());
         auditService.registra(AZIONE_AUDIT_OPZIONE_CREATE, caricato.posizione().getId(), audit, operatore, request);
         return risposta;
@@ -201,8 +205,8 @@ public class PosizioneScritturaService {
 
         Map<String, Object> audit = audit(idA2A, idPosizioneDebitoria);
         audit.put("idOpzionePagamento", idOpzionePagamento.toString());
-        audit.put("campi", operazioni.stream().map(JsonPatchOperation::getPath).distinct().toList());
-        audit.put("pendenze", opzione.getPendenze().stream()
+        audit.put(AUDIT_CAMPI, operazioni.stream().map(JsonPatchOperation::getPath).distinct().toList());
+        audit.put(AUDIT_PENDENZE, opzione.getPendenze().stream()
                 .map(it.govpay.pendenze.entity.Pendenza::getIdPendenza).toList());
         auditService.registra(AZIONE_AUDIT_OPZIONE_MODIFICA, caricato.posizione().getId(), audit, operatore, request);
         return risposta;
@@ -247,8 +251,8 @@ public class PosizioneScritturaService {
         DebitorePosizione risposta = debitoreAttivo(ricarica(idA2A, idPosizioneDebitoria, operatore), identificativo);
 
         Map<String, Object> audit = audit(idA2A, idPosizioneDebitoria);
-        audit.put("identificativoDebitore", identificativo);
-        audit.put("pendenze", creato.getOpzioniPagamento().stream().flatMap(o -> o.getPendenze().stream())
+        audit.put(AUDIT_IDENTIFICATIVO_DEBITORE, identificativo);
+        audit.put(AUDIT_PENDENZE, creato.getOpzioniPagamento().stream().flatMap(o -> o.getPendenze().stream())
                 .map(it.govpay.pendenze.entity.Pendenza::getIdPendenza).toList());
         auditService.registra(AZIONE_AUDIT_DEBITORE_CREATE, caricato.posizione().getId(), audit, operatore, request);
         return risposta;
@@ -272,8 +276,8 @@ public class PosizioneScritturaService {
         DebitorePosizione risposta = debitoreAttivo(ricarica(idA2A, idPosizioneDebitoria, operatore), identificativo);
 
         Map<String, Object> audit = audit(idA2A, idPosizioneDebitoria);
-        audit.put("identificativoDebitore", identificativoDebitore);
-        audit.put("campi", operazioni.stream().map(JsonPatchOperation::getPath).distinct().toList());
+        audit.put(AUDIT_IDENTIFICATIVO_DEBITORE, identificativoDebitore);
+        audit.put(AUDIT_CAMPI, operazioni.stream().map(JsonPatchOperation::getPath).distinct().toList());
         auditService.registra(AZIONE_AUDIT_DEBITORE_MODIFICA, caricato.posizione().getId(), audit, operatore, request);
         return risposta;
     }
@@ -298,8 +302,8 @@ public class PosizioneScritturaService {
         posizioneDebitoriaService.rimuoviDebitore(idA2A, idPosizioneDebitoria, identificativoDebitore);
 
         Map<String, Object> audit = audit(idA2A, idPosizioneDebitoria);
-        audit.put("identificativoDebitore", identificativoDebitore);
-        audit.put("pendenze", pendenze);
+        audit.put(AUDIT_IDENTIFICATIVO_DEBITORE, identificativoDebitore);
+        audit.put(AUDIT_PENDENZE, pendenze);
         auditService.registra(AZIONE_AUDIT_DEBITORE_ELIMINA, caricato.posizione().getId(), audit, operatore, request);
     }
 

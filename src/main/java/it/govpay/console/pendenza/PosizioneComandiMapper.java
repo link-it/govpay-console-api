@@ -221,41 +221,44 @@ class PosizioneComandiMapper {
         if (conStato && conSend) {
             throw new BadRequestException("Lo stato e la notifica SEND non si modificano nella stessa richiesta.");
         }
-        if (conStato) {
-            if (operazioni.size() != 1) {
-                throw new BadRequestException("La modifica dello stato ammette una sola operazione.");
-            }
-            JsonPatchOperation operazione = operazioni.get(0);
-            if (operazione.getOp() == JsonPatchOperation.OpEnum.REMOVE) {
-                throw new BadRequestException("'stato' e' obbligatorio: non si puo' rimuovere.");
-            }
-            String stato = valoreTesto(operazione, "stato");
-            if (!"ANNULLATA".equals(stato) && !"DISPONIBILE".equals(stato)) {
-                throw new BadRequestException("'stato' ammette solo 'ANNULLATA' o 'DISPONIBILE': "
-                        + "l'attivazione avviene con un pagamento.");
-            }
-            return new ModificaOpzione(StatoOpzionePagamento.valueOf(stato), ModificaCampo.invariato(),
-                    ModificaCampo.invariato());
+        return conStato ? toModificaStato(operazioni) : toModificaSend(operazioni);
+    }
+
+    private static ModificaOpzione toModificaStato(List<JsonPatchOperation> operazioni) {
+        if (operazioni.size() != 1) {
+            throw new BadRequestException("La modifica dello stato ammette una sola operazione.");
         }
+        String stato = valoreObbligatorio(operazioni.get(0), "stato");
+        if (!"ANNULLATA".equals(stato) && !"DISPONIBILE".equals(stato)) {
+            throw new BadRequestException("'stato' ammette solo 'ANNULLATA' o 'DISPONIBILE': "
+                    + "l'attivazione avviene con un pagamento.");
+        }
+        return new ModificaOpzione(StatoOpzionePagamento.valueOf(stato), ModificaCampo.invariato(),
+                ModificaCampo.invariato());
+    }
+
+    private static ModificaOpzione toModificaSend(List<JsonPatchOperation> operazioni) {
         ModificaCampo<Boolean> sendAbilitato = ModificaCampo.invariato();
         ModificaCampo<String> sendNav = ModificaCampo.invariato();
         for (JsonPatchOperation operazione : operazioni) {
             switch (operazione.getPath()) {
-                case "/sendAbilitato" -> {
-                    if (operazione.getOp() == JsonPatchOperation.OpEnum.REMOVE) {
-                        throw new BadRequestException("'sendAbilitato' non si puo' rimuovere: usare 'replace' con false.");
-                    }
-                    if (!(valore(operazione, "sendAbilitato") instanceof Boolean abilitato)) {
-                        throw new BadRequestException("'sendAbilitato' richiede un valore booleano.");
-                    }
-                    sendAbilitato = ModificaCampo.imposta(abilitato);
-                }
+                case "/sendAbilitato" -> sendAbilitato = ModificaCampo.imposta(valoreSendAbilitato(operazione));
                 case "/sendNav" -> sendNav = ModificaCampo.imposta(
                         operazione.getOp() == JsonPatchOperation.OpEnum.REMOVE ? null : valoreTesto(operazione, "sendNav"));
                 default -> throw pathNonSupportato(operazione, "/stato, /sendAbilitato e /sendNav");
             }
         }
         return new ModificaOpzione(null, sendAbilitato, sendNav);
+    }
+
+    private static Boolean valoreSendAbilitato(JsonPatchOperation operazione) {
+        if (operazione.getOp() == JsonPatchOperation.OpEnum.REMOVE) {
+            throw new BadRequestException("'sendAbilitato' non si puo' rimuovere: usare 'replace' con false.");
+        }
+        if (!(valore(operazione, "sendAbilitato") instanceof Boolean abilitato)) {
+            throw new BadRequestException("'sendAbilitato' richiede un valore booleano.");
+        }
+        return abilitato;
     }
 
     /**
@@ -270,20 +273,9 @@ class PosizioneComandiMapper {
             String campo = operazione.getPath().startsWith("/soggetto/")
                     ? operazione.getPath().substring("/soggetto/".length()) : "";
             switch (campo) {
-                case "tipo", "identificativo" -> {
-                    if (operazione.getOp() == JsonPatchOperation.OpEnum.REMOVE) {
-                        throw new BadRequestException("'" + campo + "' e' obbligatorio: non si puo' rimuovere.");
-                    }
-                    String valore = valoreTesto(operazione, campo);
-                    if ("tipo".equals(campo)) {
-                        if (!"F".equals(valore) && !"G".equals(valore)) {
-                            throw new BadRequestException("'tipo' ammette solo 'F' o 'G'.");
-                        }
-                        tipo = ModificaCampo.imposta(TipoSoggetto.valueOf(valore));
-                    } else {
-                        campi.put(campo, ModificaCampo.imposta(validaSoggetto(campo, valore)));
-                    }
-                }
+                case "tipo" -> tipo = ModificaCampo.imposta(tipoSoggetto(valoreObbligatorio(operazione, campo)));
+                case "identificativo" -> campi.put(campo,
+                        ModificaCampo.imposta(validaSoggetto(campo, valoreObbligatorio(operazione, campo))));
                 case "anagrafica", "indirizzo", "civico", "cap", "localita", "provincia", "nazione", "email",
                      "cellulare" -> campi.put(campo, ModificaCampo.imposta(
                         operazione.getOp() == JsonPatchOperation.OpEnum.REMOVE
@@ -302,6 +294,20 @@ class PosizioneComandiMapper {
                 campi.getOrDefault("nazione", ModificaCampo.invariato()),
                 campi.getOrDefault("email", ModificaCampo.invariato()),
                 campi.getOrDefault("cellulare", ModificaCampo.invariato()));
+    }
+
+    private static TipoSoggetto tipoSoggetto(String valore) {
+        if (!"F".equals(valore) && !"G".equals(valore)) {
+            throw new BadRequestException("'tipo' ammette solo 'F' o 'G'.");
+        }
+        return TipoSoggetto.valueOf(valore);
+    }
+
+    private static String valoreObbligatorio(JsonPatchOperation operazione, String campo) {
+        if (operazione.getOp() == JsonPatchOperation.OpEnum.REMOVE) {
+            throw new BadRequestException("'" + campo + "' e' obbligatorio: non si puo' rimuovere.");
+        }
+        return valoreTesto(operazione, campo);
     }
 
     private String validaSoggetto(String campo, String valore) {
@@ -449,46 +455,52 @@ class PosizioneComandiMapper {
         java.util.List<NuovaPendenza> pendenze;
         Boolean sendAbilitato;
         String sendNav;
-        if (dto instanceof NuovaOpzionePagamentoPianoRateale o) {
-            opzione.setDataInizioValidita(o.getDataInizioValidita());
-            opzione.setDataScadenza(o.getDataScadenza());
-            pendenze = o.getPendenze();
-            sendAbilitato = o.getSendAbilitato();
-            sendNav = o.getSendNav();
-        } else if (dto instanceof NuovaOpzionePagamentoSoluzioneUnica o) {
-            opzione.setDataInizioValidita(o.getDataInizioValidita());
-            opzione.setDataScadenza(o.getDataScadenza());
-            pendenze = o.getPendenze();
-            sendAbilitato = o.getSendAbilitato();
-            sendNav = o.getSendNav();
-        } else if (dto instanceof NuovaOpzionePagamentoSoluzioneUnicaEntro o) {
-            opzione.setGiorni(o.getGiorni());
-            opzione.setDataInizioValidita(o.getDataInizioValidita());
-            opzione.setDataScadenza(o.getDataScadenza());
-            pendenze = o.getPendenze();
-            sendAbilitato = o.getSendAbilitato();
-            sendNav = o.getSendNav();
-        } else if (dto instanceof NuovaOpzionePagamentoSoluzioneUnicaOltre o) {
-            opzione.setGiorni(o.getGiorni());
-            opzione.setDataInizioValidita(o.getDataInizioValidita());
-            opzione.setDataScadenza(o.getDataScadenza());
-            pendenze = o.getPendenze();
-            sendAbilitato = o.getSendAbilitato();
-            sendNav = o.getSendNav();
-        } else if (dto instanceof NuovaOpzionePagamentoSoluzioneUnicaRidotto o) {
-            opzione.setDataInizioValidita(o.getDataInizioValidita());
-            opzione.setDataScadenza(o.getDataScadenza());
-            pendenze = o.getPendenze();
-            sendAbilitato = o.getSendAbilitato();
-            sendNav = o.getSendNav();
-        } else if (dto instanceof NuovaOpzionePagamentoSoluzioneUnicaScontato o) {
-            opzione.setDataInizioValidita(o.getDataInizioValidita());
-            opzione.setDataScadenza(o.getDataScadenza());
-            pendenze = o.getPendenze();
-            sendAbilitato = o.getSendAbilitato();
-            sendNav = o.getSendNav();
-        } else {
-            throw new IllegalArgumentException("tipo di NuovaOpzionePagamento non gestito: " + dto.getClass());
+        switch (dto) {
+            case NuovaOpzionePagamentoPianoRateale o -> {
+                opzione.setDataInizioValidita(o.getDataInizioValidita());
+                opzione.setDataScadenza(o.getDataScadenza());
+                pendenze = o.getPendenze();
+                sendAbilitato = o.getSendAbilitato();
+                sendNav = o.getSendNav();
+            }
+            case NuovaOpzionePagamentoSoluzioneUnica o -> {
+                opzione.setDataInizioValidita(o.getDataInizioValidita());
+                opzione.setDataScadenza(o.getDataScadenza());
+                pendenze = o.getPendenze();
+                sendAbilitato = o.getSendAbilitato();
+                sendNav = o.getSendNav();
+            }
+            case NuovaOpzionePagamentoSoluzioneUnicaEntro o -> {
+                opzione.setGiorni(o.getGiorni());
+                opzione.setDataInizioValidita(o.getDataInizioValidita());
+                opzione.setDataScadenza(o.getDataScadenza());
+                pendenze = o.getPendenze();
+                sendAbilitato = o.getSendAbilitato();
+                sendNav = o.getSendNav();
+            }
+            case NuovaOpzionePagamentoSoluzioneUnicaOltre o -> {
+                opzione.setGiorni(o.getGiorni());
+                opzione.setDataInizioValidita(o.getDataInizioValidita());
+                opzione.setDataScadenza(o.getDataScadenza());
+                pendenze = o.getPendenze();
+                sendAbilitato = o.getSendAbilitato();
+                sendNav = o.getSendNav();
+            }
+            case NuovaOpzionePagamentoSoluzioneUnicaRidotto o -> {
+                opzione.setDataInizioValidita(o.getDataInizioValidita());
+                opzione.setDataScadenza(o.getDataScadenza());
+                pendenze = o.getPendenze();
+                sendAbilitato = o.getSendAbilitato();
+                sendNav = o.getSendNav();
+            }
+            case NuovaOpzionePagamentoSoluzioneUnicaScontato o -> {
+                opzione.setDataInizioValidita(o.getDataInizioValidita());
+                opzione.setDataScadenza(o.getDataScadenza());
+                pendenze = o.getPendenze();
+                sendAbilitato = o.getSendAbilitato();
+                sendNav = o.getSendNav();
+            }
+            default -> throw new IllegalArgumentException("tipo di NuovaOpzionePagamento non gestito: " + dto.getClass());
         }
 
         for (NuovaPendenza pendenza : pendenze) {
@@ -540,31 +552,34 @@ class PosizioneComandiMapper {
         VocePendenza voce = new VocePendenza();
         voce.setStato(StatoVocePendenza.NON_ESEGUITO);
 
-        if (dto instanceof NuovaVocePendenzaRiferimentoEntrata v) {
-            Long idDominio = popolaCampiComuni(voce, v.getIdVocePendenza(), v.getImporto(), v.getDescrizione(),
-                    v.getIdDominio(), idDominioPosizione);
-            voce.setIdTributo(risolviIdTributo(v.getCodEntrata(), idDominio));
-            for (Dettaglio dettaglio : v.getDettaglioContabile()) {
-                voce.getDettaglioContabile().add(toDettaglioContabile(dettaglio));
+        switch (dto) {
+            case NuovaVocePendenzaRiferimentoEntrata v -> {
+                Long idDominio = popolaCampiComuni(voce, v.getIdVocePendenza(), v.getImporto(), v.getDescrizione(),
+                        v.getIdDominio(), idDominioPosizione);
+                voce.setIdTributo(risolviIdTributo(v.getCodEntrata(), idDominio));
+                for (Dettaglio dettaglio : v.getDettaglioContabile()) {
+                    voce.getDettaglioContabile().add(toDettaglioContabile(dettaglio));
+                }
             }
-        } else if (dto instanceof NuovaVocePendenzaEntrata v) {
-            Long idDominio = popolaCampiComuni(voce, v.getIdVocePendenza(), v.getImporto(), v.getDescrizione(),
-                    v.getIdDominio(), idDominioPosizione);
-            voce.setIdIbanAccredito(risolviIdIban(v.getIbanAccredito(), idDominio));
-            voce.setIdIbanAppoggio(risolviIdIban(v.getIbanAppoggio(), idDominio));
-            voce.setTassonomia(v.getTassonomia());
-            for (Dettaglio dettaglio : v.getDettaglioContabile()) {
-                voce.getDettaglioContabile().add(toDettaglioContabile(dettaglio));
+            case NuovaVocePendenzaEntrata v -> {
+                Long idDominio = popolaCampiComuni(voce, v.getIdVocePendenza(), v.getImporto(), v.getDescrizione(),
+                        v.getIdDominio(), idDominioPosizione);
+                voce.setIdIbanAccredito(risolviIdIban(v.getIbanAccredito(), idDominio));
+                voce.setIdIbanAppoggio(risolviIdIban(v.getIbanAppoggio(), idDominio));
+                voce.setTassonomia(v.getTassonomia());
+                for (Dettaglio dettaglio : v.getDettaglioContabile()) {
+                    voce.getDettaglioContabile().add(toDettaglioContabile(dettaglio));
+                }
             }
-        } else if (dto instanceof NuovaVocePendenzaBollo v) {
-            popolaCampiComuni(voce, v.getIdVocePendenza(), v.getImporto(), v.getDescrizione(), v.getIdDominio(),
-                    idDominioPosizione);
-            voce.setTipoBollo(v.getTipoBollo().getValue());
-            voce.setHashDocumento(v.getHashDocumento());
-            voce.setProvinciaResidenza(v.getProvinciaResidenza());
-            voce.setTassonomia(v.getTassonomia());
-        } else {
-            throw new IllegalArgumentException("tipo di NuovaVocePendenzaPosizione non gestito: " + dto.getClass());
+            case NuovaVocePendenzaBollo v -> {
+                popolaCampiComuni(voce, v.getIdVocePendenza(), v.getImporto(), v.getDescrizione(), v.getIdDominio(),
+                        idDominioPosizione);
+                voce.setTipoBollo(v.getTipoBollo().getValue());
+                voce.setHashDocumento(v.getHashDocumento());
+                voce.setProvinciaResidenza(v.getProvinciaResidenza());
+                voce.setTassonomia(v.getTassonomia());
+            }
+            default -> throw new IllegalArgumentException("tipo di NuovaVocePendenzaPosizione non gestito: " + dto.getClass());
         }
         return voce;
     }
